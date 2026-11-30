@@ -101,3 +101,7 @@ flowchart TD
 - [REQ-001: Initial GitHub Pages Textbook Site](docs/REQ-001-initial-site.md) —
   accepted site architecture, thumbnail rules, CI/CD pipeline, and build
   hygiene.
+- [REQ-002: Data-Oriented Site Pipeline][req-002] — accepted data-oriented
+  refactoring consolidating the site builder around `TextbookEdition`.
+
+[req-002]: docs/REQ-002-data-oriented-pipeline.md

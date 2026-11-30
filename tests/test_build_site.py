@@ -8,14 +8,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from PIL import Image
 from scripts.build_site import (
-    DiscoveredBook,
     DuplicateFilenameError,
     EmptyLibraryError,
-    Err,
-    IndexEntry,
-    Ok,
     ReservedFilenameError,
-    is_candidate_book_dir,
+    TextbookEdition,
+    discover_books,
     main,
     parse_html_title,
     plan_site,
@@ -44,13 +41,16 @@ def test_parse_html_title_decodes_entities_and_normalizes_whitespace() -> None:
     assert parse_html_title(raw, fallback="book") == "Type & Effects"
 
 
-def test_parse_html_title_ignores_comments_and_svg_titles() -> None:
-    """Ignore title elements nested inside HTML comments or SVG fragments."""
+def test_parse_html_title_ignores_comments_and_nested_ancestors() -> None:
+    """Ignore title tags inside comments, nested SVG, and templates."""
     raw = (
         "<html><head>"
         "<!-- <title>Comment Title</title> -->"
         "</head><body>"
-        "<svg><title>Diagram Title</title></svg>"
+        "</svg>"
+        "<svg><svg><title>Inner SVG</title></svg>"
+        "<title>Outer SVG</title></svg>"
+        "<template><title>Template Title</title></template>"
         "<title>Real   Textbook</title>"
         "</body></html>"
     )
@@ -66,13 +66,16 @@ def test_parse_html_title_falls_back_when_missing_or_blank() -> None:
     )
 
 
-def test_is_candidate_book_dir_excludes_infra_and_hidden_directories() -> None:
-    """Exclude hidden, underscore, and infrastructure directory names."""
+def test_discover_books_excludes_hidden_infra_and_symlinks(
+    tmp_path: Path,
+) -> None:
+    """Discover only non-hidden, non-symlink HTML textbooks in valid dirs."""
     excluded = (
         ".git",
         ".github",
         ".venv",
         "__pycache__",
+        "_drafts",
         "docs",
         "public",
         "scripts",
@@ -80,9 +83,33 @@ def test_is_candidate_book_dir_excludes_infra_and_hidden_directories() -> None:
         "tests",
     )
     for name in excluded:
-        assert not is_candidate_book_dir(name)
-    assert is_candidate_book_dir("dynamic-programming-in-haskell")
-    assert is_candidate_book_dir("type-level-programming-in-haskell")
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / f"{name.strip('._') or 'ignored'}.html").write_text(
+            "<title>Ignored</title>",
+            encoding="utf-8",
+        )
+
+    valid_dir = tmp_path / "dynamic-programming-in-haskell"
+    valid_dir.mkdir()
+    valid_html = valid_dir / "Dynamic_Programming_in_Haskell.html"
+    valid_html.write_text("<title>Dynamic Programming</title>", encoding="utf-8")
+    (valid_dir / ".hidden.html").write_text("<title>Hidden</title>", encoding="utf-8")
+
+    linked_html = valid_dir / "linked.html"
+    linked_html.symlink_to(valid_html)
+
+    linked_dir = tmp_path / "linked-book"
+    linked_dir.symlink_to(valid_dir)
+
+    discovered = discover_books(tmp_path)
+    assert discovered == (
+        TextbookEdition(
+            html_path=valid_html,
+            title="Dynamic Programming",
+            thumbnail_path=None,
+        ),
+    )
 
 
 def test_select_thumbnail_handles_empty_single_and_multiple_jpegs() -> None:
@@ -112,13 +139,14 @@ def test_select_thumbnail_handles_empty_single_and_multiple_jpegs() -> None:
 
 def test_plan_site_rejects_reserved_filenames(tmp_path: Path) -> None:
     """Fail when a textbook uses a reserved output filename."""
+    source_path = tmp_path / "book-a" / "INDEX.HTML"
     result = plan_site(
-        [DiscoveredBook(html_path=tmp_path / "book-a" / "INDEX.HTML", title="Fake")],
+        [TextbookEdition(html_path=source_path, title="Fake")],
         root_dir=tmp_path,
     )
-    assert isinstance(result, Err)
-    assert isinstance(result.error, ReservedFilenameError)
-    assert result.error.filename == "INDEX.HTML"
+    assert isinstance(result, ReservedFilenameError)
+    assert result.filename == "INDEX.HTML"
+    assert result.source_path == source_path
 
 
 def test_plan_site_rejects_case_insensitive_duplicates(tmp_path: Path) -> None:
@@ -127,15 +155,14 @@ def test_plan_site_rejects_case_insensitive_duplicates(tmp_path: Path) -> None:
     second = tmp_path / "book-b" / "guide.HTML"
     result = plan_site(
         [
-            DiscoveredBook(html_path=first, title="Guide A"),
-            DiscoveredBook(html_path=second, title="Guide B"),
+            TextbookEdition(html_path=first, title="Guide A"),
+            TextbookEdition(html_path=second, title="Guide B"),
         ],
         root_dir=tmp_path,
     )
-    assert isinstance(result, Err)
-    assert isinstance(result.error, DuplicateFilenameError)
-    assert result.error.normalized_name == "guide.html"
-    assert result.error.paths == (first, second)
+    assert isinstance(result, DuplicateFilenameError)
+    assert result.normalized_name == "guide.html"
+    assert result.paths == (first, second)
 
 
 def test_plan_site_thumbnail_collisions_and_shared_directory_cover(
@@ -146,12 +173,12 @@ def test_plan_site_thumbnail_collisions_and_shared_directory_cover(
     thumb_b = tmp_path / "book-b" / "COVER.JPEG"
     colliding = plan_site(
         [
-            DiscoveredBook(
+            TextbookEdition(
                 html_path=tmp_path / "book-a" / "Alpha.html",
                 title="Alpha",
                 thumbnail_path=thumb_a,
             ),
-            DiscoveredBook(
+            TextbookEdition(
                 html_path=tmp_path / "book-b" / "Beta.html",
                 title="Beta",
                 thumbnail_path=thumb_b,
@@ -159,19 +186,18 @@ def test_plan_site_thumbnail_collisions_and_shared_directory_cover(
         ],
         root_dir=tmp_path,
     )
-    assert isinstance(colliding, Err)
-    assert isinstance(colliding.error, DuplicateFilenameError)
-    assert colliding.error.normalized_name == "cover.jpeg"
-    assert colliding.error.paths == (thumb_a, thumb_b)
+    assert isinstance(colliding, DuplicateFilenameError)
+    assert colliding.normalized_name == "cover.jpeg"
+    assert colliding.paths == (thumb_a, thumb_b)
 
     shared = plan_site(
         [
-            DiscoveredBook(
+            TextbookEdition(
                 html_path=tmp_path / "book-a" / "Alpha.html",
                 title="Alpha",
                 thumbnail_path=thumb_a,
             ),
-            DiscoveredBook(
+            TextbookEdition(
                 html_path=tmp_path / "book-a" / "Alpha2.html",
                 title="Alpha 2",
                 thumbnail_path=thumb_a,
@@ -179,8 +205,8 @@ def test_plan_site_thumbnail_collisions_and_shared_directory_cover(
         ],
         root_dir=tmp_path,
     )
-    assert isinstance(shared, Ok)
-    assert [entry.thumbnail_href for entry in shared.value.entries] == [
+    assert isinstance(shared, tuple)
+    assert [entry.thumbnail_href for entry in shared] == [
         "cover.jpeg",
         "cover.jpeg",
     ]
@@ -189,12 +215,11 @@ def test_plan_site_thumbnail_collisions_and_shared_directory_cover(
 def test_plan_site_empty_library_guard(tmp_path: Path) -> None:
     """Fail on empty discovery by default unless allow_empty is enabled."""
     rejected = plan_site([], root_dir=tmp_path)
-    assert isinstance(rejected, Err)
-    assert isinstance(rejected.error, EmptyLibraryError)
+    assert isinstance(rejected, EmptyLibraryError)
+    assert rejected.root_dir == tmp_path
 
     allowed = plan_site([], root_dir=tmp_path, allow_empty=True)
-    assert isinstance(allowed, Ok)
-    assert allowed.value.entries == ()
+    assert allowed == ()
 
 
 def test_main_flattens_html_and_jpeg_thumbnails(
@@ -327,7 +352,7 @@ def test_main_returns_nonzero_on_duplicate_or_empty(
 
 @given(title=NON_BLANK_TEXT)
 def test_property_parse_html_title_normalizes_whitespace(title: str) -> None:
-    """Normalize arbitrary non-blank title text identically to split/join."""
+    """Normalise arbitrary non-blank title text identically to split/join."""
     escaped = html.escape(title, quote=True)
     raw_html = f"<html><head><title>\n  {escaped}\t </title></head></html>"
     assert parse_html_title(raw_html, fallback="fallback") == " ".join(title.split())
@@ -346,14 +371,14 @@ def test_property_plan_site_sorts_entries_and_escapes_html(
 ) -> None:
     """Sort entries deterministically and escape titles and thumbnail alts."""
     seen_thumbs: set[str] = set()
-    candidates: list[DiscoveredBook] = []
+    candidates: list[TextbookEdition] = []
     for idx, (stem, title, thumb_stem) in enumerate(items):
         thumb_path: Path | None = None
         if thumb_stem is not None and thumb_stem.casefold() not in seen_thumbs:
             seen_thumbs.add(thumb_stem.casefold())
             thumb_path = Path(f"/books/dir-{idx}/{thumb_stem}.jpeg")
         candidates.append(
-            DiscoveredBook(
+            TextbookEdition(
                 html_path=Path(f"/books/dir-{idx}/{stem}.html"),
                 title=title,
                 thumbnail_path=thumb_path,
@@ -361,21 +386,18 @@ def test_property_plan_site_sorts_entries_and_escapes_html(
         )
 
     result = plan_site(candidates, root_dir=Path("/books"))
-    assert isinstance(result, Ok)
+    assert isinstance(result, tuple)
 
-    sort_keys = [
-        (entry.title.casefold(), entry.href.casefold())
-        for entry in result.value.entries
-    ]
+    sort_keys = [(entry.title.casefold(), entry.href.casefold()) for entry in result]
     assert sort_keys == sorted(sort_keys)
+    assert all(entry.search_text == entry.title.lower() for entry in result)
 
     xss_entries = [
-        *result.value.entries,
-        IndexEntry(
+        *result,
+        TextbookEdition(
+            html_path=Path("/books/xss/xss.html"),
             title="<script>alert(1)</script>",
-            href="xss.html",
-            search_text="<script>alert(1)</script>",
-            thumbnail_href="xss-cover.jpeg",
+            thumbnail_path=Path("/books/xss/xss-cover.jpeg"),
         ),
     ]
     rendered = render_index_html(
@@ -399,10 +421,9 @@ def test_property_case_insensitive_collisions_always_fail(stem: str) -> None:
     second = Path(f"/books/b/{stem.upper()}.HTML")
     result = plan_site(
         [
-            DiscoveredBook(html_path=first, title="First"),
-            DiscoveredBook(html_path=second, title="Second"),
+            TextbookEdition(html_path=first, title="First"),
+            TextbookEdition(html_path=second, title="Second"),
         ],
         root_dir=Path("/books"),
     )
-    assert isinstance(result, Err)
-    assert isinstance(result.error, DuplicateFilenameError)
+    assert isinstance(result, DuplicateFilenameError)

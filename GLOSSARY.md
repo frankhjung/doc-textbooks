@@ -14,9 +14,9 @@ page, and the site stylesheet at a single top-level path.
 
 ## Index Entry
 
-A searchable catalogue record on the generated index page consisting of a
-Textbook Edition's visible title, relative link target, optional Textbook
-Thumbnail link, and normalised search text.
+A searchable catalogue card on the generated index page rendered directly from a
+validated Textbook Edition's title, derived relative link target, optional
+Textbook Thumbnail link, and normalised search text.
 
 ## Reserved Filename
 
@@ -32,9 +32,12 @@ _Avoid_: source folder, book root
 
 ## Textbook Edition
 
-A self-contained HTML textbook file located directly inside a Textbook
-Directory and published into the Flattened Output. Sibling binary book formats
-such as PDF and EPUB are not Textbook Editions.
+The canonical domain record for a self-contained HTML textbook file (and its
+optional companion Textbook Thumbnail) across discovery, validation, flattening,
+and index rendering. Sibling binary book formats such as PDF and EPUB are not
+Textbook Editions.
+
+_Avoid_: discovered book, textbook source
 
 ## Textbook Thumbnail
 
