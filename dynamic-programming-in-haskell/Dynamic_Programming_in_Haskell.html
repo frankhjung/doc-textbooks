@@ -1,0 +1,3330 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="briefing">
+  <title>Dynamic Programming in Haskell — Interactive Textbook</title>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Briefing style tokens */
+      --background: #faf9f5;
+      --surface-container-low: #ffffff;
+      --surface-container: #f1efe8;
+      --surface-container-high: #e6e2d6;
+
+      --on-surface: #17181a;
+      --on-surface-variant: #56585c;
+
+      --outline: #17181a;
+      --outline-variant: #dedad0;
+
+      --primary: #17181a;
+      --on-primary: #faf9f5;
+      --primary-container: #f2b705;
+      --on-primary-container: #17181a;
+      --secondary: #1f4e5f;
+      --tertiary: #785008;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      --data-1: #1f4e5f;
+      --data-2: #d99000;
+      --data-3: #2b6e52;
+      --data-4: #b84a39;
+      --data-context: #c4bfb2;
+
+      --font-headline: 'Source Serif 4', serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', monospace;
+
+      --rounded: 0.25rem;
+      --rounded-lg: 0.375rem;
+      --rounded-full: 0.25rem;
+
+      --section-rule: 1.5px solid var(--outline);
+      --card-border: 1px solid var(--outline-variant);
+      --badge-radius: 2px;
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.08em;
+
+      /* 3. Shared & semantic tokens */
+      --positive: #2b6e52;
+      --positive-container: #e4f2eb;
+      --warning: #8f5300;
+      --warning-container: #fdf3dc;
+      --error-container: #fbeae8;
+      --tag-bg: #f5e6c4;
+      --btn-secondary-border: #c8c4b8;
+      --focus: #1f4e5f;
+
+      /* Code & diagram tokens */
+      --code-bg: #f4f2eb;
+      --code-surface: #fbfaf6;
+      --syn-kw: #1f4e5f;
+      --syn-type: #785008;
+      --syn-fn: #17181a;
+      --syn-str: #2b6e52;
+      --syn-num: #b84a39;
+      --syn-com: #595b60;
+      --syn-op: #56585c;
+      --highlight-bg: #fdf0c2;
+      --cell-forced: #e2eff3;
+      --cell-focus: #f2b705;
+      --cell-dep: #fbeae8;
+
+      /* Narrative type scale */
+      --display-size: clamp(2.35rem, 1.4rem + 3.2vw, 3.75rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.5vw, 2.35rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4rem);
+      --body-size: clamp(1rem, 0.96rem + 0.18vw, 1.09375rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.1vw, 0.8125rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      scroll-behavior: smooth;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+      gap: var(--space-xl);
+      padding: var(--space-lg);
+      max-width: 1240px;
+      margin: 0 auto;
+      align-items: start;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Skip link */
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      background: var(--primary);
+      color: var(--on-primary);
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      z-index: 100;
+    }
+    .skip-link:focus {
+      left: var(--space-md);
+      top: var(--space-md);
+    }
+
+    /* Briefing Dossier Bar */
+    .dossier-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: var(--section-rule);
+      padding-bottom: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .dossier-bar-left {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .dossier-pill {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.6875rem;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      padding: 0.1875rem 0.55rem;
+      border-radius: var(--badge-radius);
+      display: inline-block;
+    }
+    .dossier-pill--advanced {
+      background: var(--secondary);
+      color: var(--on-primary);
+    }
+    .dossier-pill--ref {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+    .dossier-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Hero Header */
+    .hero-block {
+      grid-column: 1 / -1;
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--card-border);
+    }
+    .hero-title {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--display-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.06;
+      margin: 0;
+      color: var(--on-surface);
+      max-width: 22ch;
+    }
+    .hero-standfirst {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      color: var(--secondary);
+      margin: var(--space-sm) 0 0 0;
+      max-width: 58ch;
+      line-height: 1.4;
+    }
+
+    /* KPI / Progress Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+    }
+    .figure-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+    .figure-card--compact {
+      padding: var(--space-md);
+    }
+    .figure-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: block;
+    }
+    .figure-value {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+      font-variant-numeric: lining-nums tabular-nums;
+      color: var(--on-surface);
+      line-height: 1.15;
+      margin-top: var(--space-xs);
+      display: block;
+    }
+    .figure-sub {
+      font-size: 0.875rem;
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+
+    /* Inline Mobile/Quick Jump Strip */
+    .mobile-toc {
+      display: none;
+      margin-top: var(--space-lg);
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md);
+    }
+    .mobile-toc-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+
+    /* Sticky Sidebar Navigation */
+    .toc-sidebar {
+      position: sticky;
+      top: var(--space-lg);
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: var(--section-rule);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      max-height: calc(100vh - 3rem);
+      overflow-y: auto;
+    }
+    .toc-heading {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface-variant);
+      margin: 0 0 var(--space-sm) 0;
+    }
+    .toc-group-label {
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--tertiary);
+      margin: var(--space-md) 0 var(--space-xs) 0;
+      font-weight: 600;
+    }
+    .toc-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toc-link {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-sm);
+      text-decoration: none;
+      color: var(--on-surface);
+      font-size: 0.875rem;
+      line-height: 1.35;
+      padding: 0.4rem 0.5rem;
+      border-radius: var(--rounded);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .toc-link:hover {
+      background: var(--surface-container);
+      color: var(--secondary);
+    }
+    .toc-link.is-active {
+      background: var(--surface-container);
+      font-weight: 600;
+      color: var(--secondary);
+    }
+    .index-num {
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      color: var(--secondary);
+      flex-shrink: 0;
+    }
+    .toc-status {
+      margin-left: auto;
+      font-family: var(--font-label);
+      font-size: 0.7rem;
+      color: var(--positive);
+      font-weight: 600;
+    }
+
+    /* Main Textbook Column */
+    .textbook-main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xl);
+    }
+    .chapter-section {
+      padding-top: var(--space-md);
+    }
+    .chapter-header {
+      margin-bottom: var(--space-lg);
+    }
+    .chapter-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--headline-size);
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.12;
+      margin: 0;
+      color: var(--on-surface);
+      max-width: 34ch;
+    }
+    .chapter-deck {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 1.0625rem;
+      color: var(--secondary);
+      margin: var(--space-sm) 0 0 0;
+      max-width: 62ch;
+    }
+    .chapter-body {
+      max-width: 68ch;
+    }
+    .chapter-body p {
+      margin: 0 0 var(--space-md) 0;
+    }
+    .chapter-body h3 {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      letter-spacing: -0.015em;
+      margin: var(--space-xl) 0 var(--space-sm) 0;
+      color: var(--on-surface);
+    }
+    .chapter-body ul, .chapter-body ol {
+      margin: 0 0 var(--space-md) 0;
+      padding-left: 1.35rem;
+    }
+    .chapter-body li {
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Inline code */
+    code {
+      font-family: var(--font-label);
+      font-size: 0.88em;
+      background: var(--code-bg);
+      padding: 0.1em 0.35em;
+      border-radius: var(--badge-radius);
+      color: var(--on-surface);
+    }
+
+    /* Aside / Callout Boxes */
+    .aside-box {
+      background: var(--surface-container);
+      border-top: var(--section-rule);
+      padding: var(--space-md) var(--space-lg);
+      margin: var(--space-lg) 0;
+      border-radius: 0 0 var(--rounded) var(--rounded);
+      max-width: 68ch;
+    }
+    .aside-box--warn {
+      background: var(--warning-container);
+      border-top-color: var(--warning);
+    }
+    .aside-title {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      margin: 0 0 var(--space-xs) 0;
+    }
+    .aside-box--warn .aside-title {
+      color: var(--warning);
+    }
+    .aside-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Code Cards */
+    .code-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      margin: var(--space-lg) 0;
+      overflow: hidden;
+    }
+    .code-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      background: var(--surface-container);
+      border-bottom: var(--card-border);
+      padding: var(--space-sm) var(--space-md);
+    }
+    .code-card-title {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .code-card-meta {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+    }
+    .code-pre {
+      margin: 0;
+      padding: var(--space-md);
+      background: var(--code-surface);
+      font-family: var(--font-label);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      overflow-x: auto;
+      tab-size: 2;
+    }
+    .code-pre code {
+      background: transparent;
+      padding: 0;
+      font-size: inherit;
+    }
+    .kw { color: var(--syn-kw); font-weight: 600; }
+    .ty { color: var(--syn-type); font-weight: 600; }
+    .fn { color: var(--syn-fn); font-weight: 500; }
+    .st { color: var(--syn-str); }
+    .nu { color: var(--syn-num); }
+    .cm { color: var(--syn-com); font-style: italic; }
+    .op { color: var(--syn-op); }
+
+    /* Buttons */
+    .btn {
+      font-family: var(--font-body);
+      font-weight: 600;
+      font-size: 0.875rem;
+      padding: 0.55rem 0.95rem;
+      min-height: 44px;
+      border-radius: var(--rounded);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .btn--sm {
+      min-height: 36px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.8125rem;
+    }
+    .btn--primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn--primary:hover:not(:disabled) {
+      background: var(--secondary);
+      border-color: var(--secondary);
+    }
+    .btn--secondary {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--btn-secondary-border);
+    }
+    .btn--secondary:hover:not(:disabled) {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .btn--active {
+      background: var(--secondary);
+      color: var(--on-primary);
+      border-color: var(--secondary);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Interactive Figure / Diagram Panels */
+    .interactive-figure {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-top: var(--section-rule);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      margin: var(--space-lg) 0;
+    }
+    .interactive-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .interactive-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.25rem;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .interactive-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin: var(--space-xs) 0 0 0;
+    }
+    .interactive-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      align-items: end;
+      margin-bottom: var(--space-md);
+      padding: var(--space-md);
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .text-input, .select-input {
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: 0.45rem 0.75rem;
+      border: 1px solid var(--btn-secondary-border);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+    }
+    .select-input {
+      padding-right: 2rem;
+    }
+
+    /* SVG Diagram Canvas */
+    .diagram-stage {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--code-surface);
+      border: var(--card-border);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+    .diagram-stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 100%;
+    }
+    .diagram-caption {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: var(--space-sm);
+    }
+
+    /* Interactive DP Matrix */
+    .dp-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .dp-table-wrap {
+      overflow-x: auto;
+    }
+    .dp-matrix {
+      border-collapse: collapse;
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      font-variant-numeric: tabular-nums;
+      width: 100%;
+    }
+    .dp-matrix th, .dp-matrix td {
+      border: 1px solid var(--outline-variant);
+      text-align: center;
+      min-width: 38px;
+      height: 38px;
+      padding: 2px 4px;
+    }
+    .dp-matrix th {
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+      font-weight: 600;
+    }
+    .dp-cell-btn {
+      width: 100%;
+      height: 100%;
+      min-height: 34px;
+      border: 0;
+      background: transparent;
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--on-surface);
+      border-radius: 2px;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .dp-cell--unforced {
+      background: var(--surface-container-low);
+      color: var(--on-surface-variant);
+      font-weight: 400;
+    }
+    .dp-cell--forced {
+      background: var(--cell-forced);
+      color: var(--secondary);
+    }
+    .dp-cell--selected {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      outline: 2px solid var(--outline);
+    }
+    .dp-cell--dep {
+      background: var(--cell-dep);
+      color: var(--data-4);
+    }
+    .dp-inspector {
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      font-size: 0.9rem;
+    }
+
+    /* Tables */
+    .data-table-wrap {
+      overflow-x: auto;
+      margin: var(--space-md) 0;
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    .data-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container);
+      border-bottom: var(--section-rule);
+      color: var(--on-surface);
+    }
+    .data-table td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--card-border);
+      vertical-align: top;
+    }
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+    .num-col {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tags & Chips */
+    .tag {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--rounded);
+      background: var(--tag-bg);
+      color: var(--tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag--blue {
+      background: var(--cell-forced);
+      color: var(--secondary);
+    }
+    .tag--green {
+      background: var(--positive-container);
+      color: var(--positive);
+    }
+
+    /* End-of-chapter Quiz & Further Reading */
+    .quiz-panel {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-left: 4px solid var(--secondary);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      margin-top: var(--space-xl);
+    }
+    .quiz-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+      padding-bottom: var(--space-sm);
+      border-bottom: var(--card-border);
+    }
+    .quiz-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.25rem;
+      margin: 0;
+    }
+    .quiz-item {
+      padding: var(--space-md) 0;
+      border-bottom: var(--card-border);
+    }
+    .quiz-item:last-of-type {
+      border-bottom: none;
+    }
+    .quiz-q {
+      font-weight: 600;
+      margin: 0 0 var(--space-sm) 0;
+    }
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-xs);
+    }
+    .quiz-opt {
+      text-align: left;
+      min-height: 44px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: 0.9375rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .quiz-opt:hover {
+      background: var(--surface-container);
+      border-color: var(--outline);
+    }
+    .quiz-opt.is-correct {
+      background: var(--positive-container);
+      border-color: var(--positive);
+      color: var(--on-surface);
+      font-weight: 600;
+    }
+    .quiz-opt.is-wrong {
+      background: var(--error-container);
+      border-color: var(--error);
+      color: var(--on-surface);
+    }
+    .quiz-opt-key {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--secondary);
+      flex-shrink: 0;
+    }
+    .quiz-feedback {
+      margin-top: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-size: 0.9rem;
+      background: var(--surface-container);
+      display: none;
+    }
+    .quiz-feedback.is-visible {
+      display: block;
+    }
+    .quiz-feedback.is-correct {
+      background: var(--positive-container);
+      border-left: 3px solid var(--positive);
+    }
+    .quiz-feedback.is-wrong {
+      background: var(--error-container);
+      border-left: 3px solid var(--error);
+    }
+
+    .chapter-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-top: var(--space-lg);
+      padding-top: var(--space-md);
+      border-top: var(--card-border);
+    }
+    .further-reading {
+      background: var(--surface-container);
+      border-radius: var(--rounded);
+      padding: var(--space-md) var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+    .further-reading ul {
+      margin: var(--space-xs) 0 0 0;
+      padding-left: 1.2rem;
+    }
+    .further-reading li {
+      font-size: 0.92rem;
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Reference Appendices Grids */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    .glossary-card {
+      background: var(--surface-container-low);
+      border: var(--card-border);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .glossary-term {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .glossary-def {
+      font-size: 0.92rem;
+      margin: 0;
+      color: var(--on-surface);
+    }
+    .glossary-src {
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      color: var(--on-surface-variant);
+      margin-top: auto;
+      padding-top: var(--space-xs);
+    }
+
+    /* Chapter complete checkbox pill */
+    .complete-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+      min-height: 44px;
+      padding: 0.4rem 0.75rem;
+      border-radius: var(--rounded);
+      border: 1px solid var(--btn-secondary-border);
+      background: var(--surface-container-low);
+    }
+    .complete-toggle input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--positive);
+    }
+
+    /* Parallel Wavefront Grid */
+    .wave-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(38px, 1fr));
+      gap: 4px;
+      max-width: 300px;
+    }
+    .wave-cell {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      background: var(--surface-container-low);
+      transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+    }
+    .wave-cell.is-done {
+      background: var(--positive-container);
+      border-color: var(--positive);
+      color: var(--positive);
+    }
+    .wave-cell.is-active {
+      background: var(--primary-container);
+      border-color: var(--outline);
+      color: var(--on-primary-container);
+      font-weight: 700;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 920px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+      }
+      .toc-sidebar {
+        display: none;
+      }
+      .mobile-toc {
+        display: block;
+      }
+      .dp-split {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+        padding: var(--space-sm);
+      }
+      aside { display: none; }
+      body { padding: var(--space-xs); }
+      .interactive-figure, .quiz-panel {
+        padding: var(--space-md);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to textbook content</a>
+
+  <div class="page-grid">
+    <!-- Hero / Opening Dossier -->
+    <header class="hero-block">
+      <div class="dossier-bar">
+        <div class="dossier-bar-left">
+          <span class="dossier-pill">TEXTBOOK</span>
+          <span class="dossier-meta">FUNCTIONAL ALGORITHMS · 5 CORE CHAPTERS · 2 ADVANCED CHAPTERS · QUIZZES &amp; REFERENCE</span>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn--secondary btn--sm" id="reset-progress-btn" onclick="handleResetProgress(this)">Reset Progress</button>
+        </div>
+      </div>
+
+      <h1 class="hero-title">Dynamic Programming in Haskell</h1>
+      <p class="hero-standfirst">How lazy evaluation, circular streams, mutable state threads, origami recursion schemes, and deterministic parallelism reshape overlapping-subproblem computation.</p>
+
+      <div class="kpi-grid">
+        <div class="figure-card figure-card--compact">
+          <span class="figure-label">Curriculum</span>
+          <span class="figure-value">7 Chapters</span>
+          <span class="figure-sub">5 core foundations + 2 advanced</span>
+        </div>
+        <div class="figure-card figure-card--compact">
+          <span class="figure-label">Chapters Completed</span>
+          <span class="figure-value" id="stat-chapters">0 / 7</span>
+          <span class="figure-sub">Saved automatically across sessions</span>
+        </div>
+        <div class="figure-card figure-card--compact">
+          <span class="figure-label">Quiz Mastery</span>
+          <span class="figure-value" id="stat-quiz">0 / 21</span>
+          <span class="figure-sub">3 conceptual checks per chapter</span>
+        </div>
+        <div class="figure-card figure-card--compact">
+          <span class="figure-label">Reference Index</span>
+          <span class="figure-value">24 · 13 · 12</span>
+          <span class="figure-sub">Glossary terms · Libraries · Pragmas</span>
+        </div>
+      </div>
+
+      <!-- Compact Contents Strip for Narrow Screens -->
+      <nav class="mobile-toc" aria-label="Quick Chapter Navigation">
+        <span class="dossier-meta">Jump to Section</span>
+        <div class="mobile-toc-list">
+          <a class="btn btn--secondary btn--sm" href="#ch-1">01 Laziness</a>
+          <a class="btn btn--secondary btn--sm" href="#ch-2">02 Streams</a>
+          <a class="btn btn--secondary btn--sm" href="#ch-3">03 Memoisation</a>
+          <a class="btn btn--secondary btn--sm" href="#ch-4">04 ST Monad</a>
+          <a class="btn btn--secondary btn--sm" href="#ch-5">05 Origami DP</a>
+          <a class="btn btn--secondary btn--sm" href="#ch-6">06 Parallel DP</a>
+          <a class="btn btn--secondary btn--sm" href="#ch-7">07 Profiling &amp; Core</a>
+          <a class="btn btn--secondary btn--sm" href="#appendix-glossary">Glossary</a>
+          <a class="btn btn--secondary btn--sm" href="#appendix-libraries">Libraries</a>
+          <a class="btn btn--secondary btn--sm" href="#appendix-pragmas">Pragmas</a>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Sticky Table of Contents Sidebar -->
+    <aside class="toc-sidebar" aria-label="Textbook Contents">
+      <h2 class="toc-heading">Contents</h2>
+
+      <div class="toc-group-label">Part I · Core Chapters</div>
+      <ul class="toc-list">
+        <li><a class="toc-link" href="#ch-1"><span class="index-num">01</span><span>Lazy Evaluation &amp; Sharing</span><span class="toc-status" id="toc-status-1"></span></a></li>
+        <li><a class="toc-link" href="#ch-2"><span class="index-num">02</span><span>Streams &amp; Circularity</span><span class="toc-status" id="toc-status-2"></span></a></li>
+        <li><a class="toc-link" href="#ch-3"><span class="index-num">03</span><span>Lazy Memoisation</span><span class="toc-status" id="toc-status-3"></span></a></li>
+        <li><a class="toc-link" href="#ch-4"><span class="index-num">04</span><span>Arrays &amp; the ST Monad</span><span class="toc-status" id="toc-status-4"></span></a></li>
+        <li><a class="toc-link" href="#ch-5"><span class="index-num">05</span><span>Origami &amp; Recursion Schemes</span><span class="toc-status" id="toc-status-5"></span></a></li>
+      </ul>
+
+      <div class="toc-group-label">Part II · Advanced</div>
+      <ul class="toc-list">
+        <li><a class="toc-link" href="#ch-6"><span class="index-num">06</span><span>Parallel DP Strategies</span><span class="toc-status" id="toc-status-6"></span></a></li>
+        <li><a class="toc-link" href="#ch-7"><span class="index-num">07</span><span>Profiling &amp; GHC Core</span><span class="toc-status" id="toc-status-7"></span></a></li>
+      </ul>
+
+      <div class="toc-group-label">Part III · Reference</div>
+      <ul class="toc-list">
+        <li><a class="toc-link" href="#appendix-glossary"><span class="index-num">A1</span><span>Glossary of Terms</span></a></li>
+        <li><a class="toc-link" href="#appendix-libraries"><span class="index-num">A2</span><span>Key Haskell Libraries</span></a></li>
+        <li><a class="toc-link" href="#appendix-pragmas"><span class="index-num">A3</span><span>Key GHC Pragmas</span></a></li>
+      </ul>
+    </aside>
+
+    <!-- Main Content Column -->
+    <main id="main-content" class="textbook-main">
+
+      <!-- =========================================================
+           CHAPTER 1: LAZY EVALUATION, THUNKS, AND SHARING
+           ========================================================= -->
+      <section class="chapter-section" id="ch-1">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">CORE CHAPTER 01</span>
+            <span class="dossier-meta">THUNKS · WHNF · SHARING · STRICTNESS</span>
+          </div>
+          <span class="index-num">CH 01</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Lazy Evaluation, Thunks, and Sharing</h2>
+          <p class="chapter-deck">Dynamic programming depends on reusing subproblem results; in Haskell, call-by-need turns unevaluated promises into shared graph nodes—unless space leaks intervene.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>In imperative languages, dynamic programming requires explicit control flow: you allocate a table and write nested loops to populate every entry in topological order before reading the final answer. Haskell approaches computation from the opposite direction. Because Haskell uses <strong>non-strict (lazy) evaluation</strong>, expressions are not reduced when bound. Instead, the runtime creates a <strong>thunk</strong>—a deferred computation closure containing a code pointer and references to its free variables—and evaluates it only when an external demand forces the value.</p>
+
+          <p>Crucially, Haskell implements <em>call-by-need</em> rather than <em>call-by-name</em>. Once a thunk is evaluated, the runtime overwrites the thunk on the heap with its result. Because of <strong>referential transparency</strong>—any pure expression may always be replaced by its value without altering program behaviour—every reference pointing to that shared thunk automatically reads the cached result. This mechanism, called <strong>sharing</strong>, is the bedrock upon which pure Haskell memoisation stands.</p>
+
+          <h3>Weak Head Normal Form vs Normal Form</h3>
+          <p>Understanding how much work a demand triggers requires distinguishing two evaluation depths:</p>
+          <ul>
+            <li><strong>Weak Head Normal Form (WHNF):</strong> An expression evaluated just far enough to expose its outermost data constructor (such as <code>(:)</code>, <code>[]</code>, or <code>Just</code>) or a lambda abstraction. The fields inside that constructor remain unevaluated thunks. Pattern matching in a <code>case</code> expression forces WHNF and nothing deeper.</li>
+            <li><strong>Normal Form (NF):</strong> An expression completely evaluated with zero remaining thunks at any depth. Forcing normal form requires traversing every nested constructor, typically via the <code>NFData</code> type class and <code>rnf</code>.</li>
+          </ul>
+
+          <div class="aside-box">
+            <div class="aside-title">Why Laziness Helps—and Hurts—Dynamic Programming</div>
+            <p>Consider sorting an unsorted list to take its <em>k</em> smallest elements (<code>take k . sort</code>). In a strict language this pays full <em>O</em>(<em>n</em> log <em>n</em>) upfront; in Haskell, lazy evaluation forces only the comparisons needed to surface the first <em>k</em> elements. Conversely, laziness becomes hazardous when an accumulator builds an unforced chain of thunks—such as <code>foldl (+) 0 [1..n]</code> or computing <code>sum xs / fromIntegral (length xs)</code> where sharing keeps the entire list <code>xs</code> alive in memory.</p>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch01_Laziness.hs — Thunks, Sharing Traps, and Strict Accumulation</span>
+              <span class="code-card-meta">BangPatterns · Data.List (foldl')</span>
+            </div>
+            <pre class="code-pre"><code><span class="cm">{-# LANGUAGE BangPatterns #-}</span>
+<span class="kw">module</span> <span class="ty">Ch01_Laziness</span> <span class="kw">where</span>
+
+<span class="kw">import</span> <span class="ty">Data.List</span> (foldl')
+
+<span class="cm">-- 1. Laziness ignores unused branches &amp; doomed tails</span>
+<span class="fn">doomedList</span> <span class="op">::</span> [<span class="ty">Int</span>]
+<span class="fn">doomedList</span> <span class="op">=</span> [<span class="nu">2</span>, <span class="nu">3</span>, <span class="nu">5</span>, <span class="nu">7</span>, <span class="fn">undefined</span>]
+
+<span class="fn">safePrefix</span> <span class="op">::</span> [<span class="ty">Int</span>]
+<span class="fn">safePrefix</span> <span class="op">=</span> <span class="fn">take</span> <span class="nu">4</span> doomedList  <span class="cm">-- Evaluates cleanly to [2, 3, 5, 7]</span>
+
+<span class="cm">-- 2. Space-leak trap: xs is shared between sum and length</span>
+<span class="fn">leakyAvg</span> <span class="op">::</span> (<span class="ty">Fractional</span> a) <span class="op">=&gt;</span> [a] <span class="op">-&gt;</span> a
+<span class="fn">leakyAvg</span> xs <span class="op">=</span> <span class="fn">sum</span> xs <span class="op">/</span> <span class="fn">fromIntegral</span> (<span class="fn">length</span> xs)
+
+<span class="cm">-- 3. Single-pass strict accumulator with BangPatterns (O(1) space)</span>
+<span class="fn">strictAvg</span> <span class="op">::</span> [<span class="ty">Double</span>] <span class="op">-&gt;</span> <span class="ty">Double</span>
+<span class="fn">strictAvg</span> <span class="op">=</span> go <span class="nu">0</span> <span class="nu">0</span>
+  <span class="kw">where</span>
+    go <span class="op">!</span>total <span class="op">!</span>count []     <span class="op">=</span> total <span class="op">/</span> <span class="fn">fromIntegral</span> count
+    go <span class="op">!</span>total <span class="op">!</span>count (x:xs) <span class="op">=</span> go (total <span class="op">+</span> x) (count <span class="op">+</span> <span class="nu">1</span>) xs
+
+<span class="cm">-- 4. Strict left fold avoids building an O(n) thunk chain</span>
+<span class="fn">evenSum</span> <span class="op">::</span> [<span class="ty">Int</span>] <span class="op">-&gt;</span> <span class="ty">Int</span>
+<span class="fn">evenSum</span> <span class="op">=</span> <span class="fn">foldl'</span> (<span class="op">+</span>) <span class="nu">0</span> <span class="op">.</span> <span class="fn">filter</span> <span class="fn">even</span></code></pre>
+          </div>
+        </div>
+
+        <!-- Interactive Figure 1: Thunk Reduction Stepper -->
+        <div class="interactive-figure" id="fig-ch1">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">Interactive Reduction Stepper: <code>foldl</code> vs <code>foldl'</code></h3>
+              <p class="interactive-sub">Step through evaluation on <code>[1, 2, 3, 4]</code> to compare deferred thunk chains against strict WHNF accumulation.</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn--secondary btn--sm btn--active" id="ch1-mode-lazy" onclick="setCh1Mode('lazy')">Lazy foldl</button>
+              <button type="button" class="btn btn--secondary btn--sm" id="ch1-mode-strict" onclick="setCh1Mode('strict')">Strict foldl'</button>
+            </div>
+          </div>
+
+          <div class="interactive-controls">
+            <div class="btn-row">
+              <button type="button" class="btn btn--secondary btn--sm" id="ch1-prev" onclick="stepCh1(-1)">Previous Step</button>
+              <button type="button" class="btn btn--primary btn--sm" id="ch1-next" onclick="stepCh1(1)">Next Step</button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="resetCh1()">Reset</button>
+            </div>
+            <span class="dossier-meta" id="ch1-step-label">STEP 0 / 5</span>
+          </div>
+
+          <div class="diagram-stage" id="ch1-svg-stage" aria-live="polite"></div>
+          <p class="diagram-caption" id="ch1-caption"></p>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 01</span>
+          <ul>
+            <li>Rebecca Skinner, <em>Effective Haskell</em> — referential transparency, thunks, and strictness traps.</li>
+            <li>Philipp Hagenlocher, <em>Haskell Bookcamp</em> — Appendix B on lazy evaluation, GHCi <code>:print</code>, sharing, and the <code>avg</code> space leak.</li>
+            <li>Bryan O'Sullivan, Don Stewart, &amp; John Goerzen, <em>Real World Haskell</em> — Chapters 2 &amp; 24 on non-strict semantics and WHNF.</li>
+            <li>Ryan Lemmer, <em>Haskell Design Patterns</em> — lazy <code>(:)</code> constructors and <code>doomedList</code>.</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch1"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-1" onchange="toggleChapterComplete(1, this.checked)">
+            <span>Mark Chapter 01 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#ch-2">Next: Chapter 02 — Streams &amp; Circularity →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           CHAPTER 2: STREAMS AND CIRCULAR PROGRAMMING
+           ========================================================= -->
+      <section class="chapter-section" id="ch-2">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">CORE CHAPTER 02</span>
+            <span class="dossier-meta">INFINITE STREAMS · CIRCULAR PROGRAMS · STREAM FUSION</span>
+          </div>
+          <span class="index-num">CH 02</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Streams and Circular Programming</h2>
+          <p class="chapter-deck">When a recurrence reads only a fixed window of previous states, an infinite co-recursive stream computes the entire sequence in a single shared pass.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>In imperative dynamic programming, linear recurrences—such as Fibonacci numbers, Pascal's triangle rows, or rolling-window time-series estimators—are normally written with sliding variables or mutable ring buffers. In Haskell, laziness lets us treat an infinite list as a <strong>stream</strong> (or generator) whose tail is a thunk waiting to compute the next state on demand.</p>
+
+          <p>Going one step further, <strong>circular programming</strong> defines a stream directly in terms of shifted views of itself. Consider the classic self-referential Fibonacci stream:</p>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch02_Streams.hs — Circular Streams &amp; Stream Fusion</span>
+              <span class="code-card-meta">Co-recursion · ZipWith · Stepper ADT</span>
+            </div>
+            <pre class="code-pre"><code><span class="kw">module</span> <span class="ty">Ch02_Streams</span> <span class="kw">where</span>
+
+<span class="cm">-- 1. Self-referential circular Fibonacci stream (O(1) per element, shared heap nodes)</span>
+<span class="fn">fibs</span> <span class="op">::</span> [<span class="ty">Integer</span>]
+<span class="fn">fibs</span> <span class="op">=</span> <span class="nu">1</span> <span class="op">:</span> <span class="nu">1</span> <span class="op">:</span> <span class="fn">zipWith</span> (<span class="op">+</span>) fibs (<span class="fn">tail</span> fibs)
+
+<span class="cm">-- 2. Infinite stream of Pascal's Triangle rows (binomial coefficients DP)</span>
+<span class="fn">pascal</span> <span class="op">::</span> [[<span class="ty">Integer</span>]]
+<span class="fn">pascal</span> <span class="op">=</span> [<span class="nu">1</span>] <span class="op">:</span> <span class="fn">map</span> nextRow pascal
+  <span class="kw">where</span>
+    nextRow row <span class="op">=</span> <span class="fn">zipWith</span> (<span class="op">+</span>) (<span class="nu">0</span> <span class="op">:</span> row) (row <span class="op">++</span> [<span class="nu">0</span>])
+
+<span class="cm">-- 3. Explicit co-inductive Stream data type (cannot terminate)</span>
+<span class="kw">data</span> <span class="ty">Stream</span> a <span class="op">=</span> <span class="ty">ConsS</span> a (<span class="ty">Stream</span> a)
+
+<span class="fn">repeatS</span> <span class="op">::</span> a <span class="op">-&gt;</span> <span class="ty">Stream</span> a
+<span class="fn">repeatS</span> x <span class="op">=</span> xs <span class="kw">where</span> xs <span class="op">=</span> <span class="ty">ConsS</span> x xs  <span class="cm">-- True cyclic pointer in heap</span>
+
+<span class="cm">-- 4. Stream Fusion representation (eliminates intermediate lists via GHC rules)</span>
+<span class="kw">data</span> <span class="ty">Step</span> s a <span class="op">=</span> <span class="ty">Yield</span> a s <span class="op">|</span> <span class="ty">Skip</span> s <span class="op">|</span> <span class="ty">Done</span>
+<span class="kw">data</span> <span class="ty">FusedStream</span> a <span class="op">=</span> <span class="kw">forall</span> s. <span class="ty">FusedStream</span> (s <span class="op">-&gt;</span> <span class="ty">Step</span> s a) s</code></pre>
+          </div>
+
+          <h3>Why Circular Programs Eliminate Multiple Traversals</h3>
+          <p>In 1984, Richard Bird demonstrated a deeper pattern: <strong>circular programs</strong> can inspect a final aggregated result (such as the minimum leaf of a tree) during the same single traversal that constructs the transformed output tree, provided laziness keeps the two passes decoupled. John Hughes highlighted the same modularisation power in <em>Why Functional Programming Matters</em>: a producer generates an arbitrarily large stream of candidate states, while a consumer pulls only the prefix needed.</p>
+
+          <h3>Stream Fusion: Deforesting Pipelines</h3>
+          <p>While lazy lists decouple producer from consumer, allocating a heap cons cell <code>(:)</code> at every DP stage still carries allocation overhead. Libraries like <code>vector</code> and <code>text</code> replace recursive list constructors with a non-recursive stepper type—<code>Yield a s | Skip s | Done</code>—paired with GHC rewrite rules stating that converting back and forth cancels out: <code>listToStream (streamToList s) = s</code>. GHC then fuses chained maps, filters, and folds into a single allocation-free tight loop.</p>
+        </div>
+
+        <!-- Interactive Figure 2: Circular Stream Pointer Explorer -->
+        <div class="interactive-figure" id="fig-ch2">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">Circular Heap Graph: <code>fibs = 1 : 1 : zipWith (+) fibs (tail fibs)</code></h3>
+              <p class="interactive-sub">Demand successive elements to watch the two shared pointers walk the cons-cell chain without recomputation.</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn--primary btn--sm" id="ch2-demand-btn" onclick="demandNextFib()">Demand Next Cell</button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="resetCh2()">Reset Stream</button>
+            </div>
+          </div>
+
+          <div class="diagram-stage" id="ch2-svg-stage" aria-live="polite"></div>
+          <p class="diagram-caption" id="ch2-caption"></p>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 02</span>
+          <ul>
+            <li>Paul Hudak &amp; Joseph Fasel, <em>A Gentle Introduction to Haskell</em> — circular lists, <code>fib</code>, and stream-based simulations.</li>
+            <li>John Hughes, <em>Why Functional Programming Matters</em> — modularising programs into lazy generators and selectors.</li>
+            <li>Richard S. Bird, <em>Using Circular Programs to Eliminate Multiple Traversals of Data</em> (Acta Informatica, 1984).</li>
+            <li>Pavel Ryzhov, <em>Haskell Financial Data Modeling and Predictive Analytics</em> — Chapter 4 on <code>Yield / Skip / Done</code> stream fusion.</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch2"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-2" onchange="toggleChapterComplete(2, this.checked)">
+            <span>Mark Chapter 02 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#ch-3">Next: Chapter 03 — Lazy Memoisation →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           CHAPTER 3: LAZY MEMOISATION VIA TYING THE KNOT
+           ========================================================= -->
+      <section class="chapter-section" id="ch-3">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">CORE CHAPTER 03</span>
+            <span class="dossier-meta">TYING THE KNOT · DATA.ARRAY · EDIT DISTANCE</span>
+          </div>
+          <span class="index-num">CH 03</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Lazy Memoisation via Tying the Knot</h2>
+          <p class="chapter-deck">By placing thunks inside a non-strict array that references itself, GHC acts as an automatic memoisation engine—evaluating only the subproblems actually needed.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>Naive recursive formulations of overlapping-subproblem recurrences suffer exponential blow-up. Consider Levenshtein <strong>edit distance</strong> between two strings <code>stringA</code> and <code>stringB</code>: when characters differ, the recurrence branches into three recursive calls—<code>deleteCost</code>, <code>insertCost</code>, and <code>swapCost</code>—which repeatedly rediscover identical suffix pairs.</p>
+
+          <p>In Haskell, we eliminate redundant work without leaving pure code by <strong>tying the knot</strong> over a boxed, non-strict <code>Data.Array</code>. We construct an array whose entries are defined by a helper function that indexes back into the very array being defined. Because <code>Data.Array</code> stores lazy thunks in each slot, no cell is evaluated until demanded; once demanded, its result is overwritten in place by GHC's graph reducer and shared across all future lookups.</p>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch03_Memoisation.hs — Naive vs Lazy Data.Array Edit Distance</span>
+              <span class="code-card-meta">Data.Array · Data.Text · Tying the Knot</span>
+            </div>
+            <pre class="code-pre"><code><span class="kw">module</span> <span class="ty">Ch03_Memoisation</span> <span class="kw">where</span>
+
+<span class="kw">import</span> <span class="ty">Data.Array</span> (<span class="ty">Array</span>, array, (!))
+<span class="kw">import qualified</span> <span class="ty">Data.Text</span> <span class="kw">as</span> <span class="ty">T</span>
+
+<span class="cm">-- 1. Exponential naive recursion (Effective Haskell): O(3^(m+n))</span>
+<span class="fn">editDistanceNaive</span> <span class="op">::</span> <span class="ty">T.Text</span> <span class="op">-&gt;</span> <span class="ty">T.Text</span> <span class="op">-&gt;</span> <span class="ty">Int</span>
+<span class="fn">editDistanceNaive</span> a b
+  <span class="op">|</span> <span class="ty">T</span>.null a             <span class="op">=</span> <span class="ty">T</span>.length b
+  <span class="op">|</span> <span class="ty">T</span>.null b             <span class="op">=</span> <span class="ty">T</span>.length a
+  <span class="op">|</span> <span class="ty">T</span>.head a <span class="op">==</span> <span class="ty">T</span>.head b <span class="op">=</span> editDistanceNaive (<span class="ty">T</span>.tail a) (<span class="ty">T</span>.tail b)
+  <span class="op">|</span> otherwise            <span class="op">=</span> <span class="nu">1</span> <span class="op">+</span> <span class="fn">minimum</span> [del, ins, sub]
+  <span class="kw">where</span>
+    del <span class="op">=</span> editDistanceNaive (<span class="ty">T</span>.tail a) b
+    ins <span class="op">=</span> editDistanceNaive a (<span class="ty">T</span>.tail b)
+    sub <span class="op">=</span> editDistanceNaive (<span class="ty">T</span>.tail a) (<span class="ty">T</span>.tail b)
+
+<span class="cm">-- 2. Lazy memoised table via tying the knot: O(m * n) worst-case, demand-driven</span>
+<span class="fn">editDistanceDP</span> <span class="op">::</span> <span class="ty">String</span> <span class="op">-&gt;</span> <span class="ty">String</span> <span class="op">-&gt;</span> <span class="ty">Int</span>
+<span class="fn">editDistanceDP</span> xs ys <span class="op">=</span> table <span class="op">!</span> (m, n)
+  <span class="kw">where</span>
+    m <span class="op">=</span> <span class="fn">length</span> xs
+    n <span class="op">=</span> <span class="fn">length</span> ys
+    ax <span class="op">=</span> array (<span class="nu">1</span>, m) (<span class="fn">zip</span> [<span class="nu">1</span>..] xs)
+    ay <span class="op">=</span> array (<span class="nu">1</span>, n) (<span class="fn">zip</span> [<span class="nu">1</span>..] ys)
+
+    table <span class="op">::</span> <span class="ty">Array</span> (<span class="ty">Int</span>, <span class="ty">Int</span>) <span class="ty">Int</span>
+    table <span class="op">=</span> array ((<span class="nu">0</span>, <span class="nu">0</span>), (m, n))
+      [ ((i, j), cell i j) <span class="op">|</span> i <span class="op">&lt;-</span> [<span class="nu">0</span>..m], j <span class="op">&lt;-</span> [<span class="nu">0</span>..n] ]
+
+    cell <span class="nu">0</span> j <span class="op">=</span> j
+    cell i <span class="nu">0</span> <span class="op">=</span> i
+    cell i j
+      <span class="op">|</span> ax <span class="op">!</span> i <span class="op">==</span> ay <span class="op">!</span> j <span class="op">=</span> table <span class="op">!</span> (i <span class="op">-</span> <span class="nu">1</span>, j <span class="op">-</span> <span class="nu">1</span>)
+      <span class="op">|</span> otherwise      <span class="op">=</span> <span class="nu">1</span> <span class="op">+</span> <span class="fn">minimum</span>
+          [ table <span class="op">!</span> (i <span class="op">-</span> <span class="nu">1</span>, j)      <span class="cm">-- delete</span>
+          , table <span class="op">!</span> (i,     j <span class="op">-</span> <span class="nu">1</span>)  <span class="cm">-- insert</span>
+          , table <span class="op">!</span> (i <span class="op">-</span> <span class="nu">1</span>, j <span class="op">-</span> <span class="nu">1</span>)  <span class="cm">-- substitute</span>
+          ]</code></pre>
+          </div>
+
+          <div class="aside-box aside-box--warn">
+            <div class="aside-title">Why You Cannot Tie the Knot With Unboxed Arrays</div>
+            <p>Do not substitute <code>Data.Array.Unboxed.UArray</code> into <code>editDistanceDP</code>. Unboxed arrays are strict in their elements: constructing <code>table</code> would immediately try to evaluate every <code>cell i j</code> simultaneously, causing an infinite loop (<code>&lt;&lt;loop&gt;&gt;</code>). Boxed <code>Data.Array</code> succeeds precisely because each entry starts as an unevaluated thunk.</p>
+          </div>
+        </div>
+
+        <!-- Interactive Figure 3: Lazy Edit-Distance Matrix Explorer -->
+        <div class="interactive-figure" id="fig-ch3">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">Lazy DP Table Explorer: Edit Distance (<code>table ! (m, n)</code>)</h3>
+              <p class="interactive-sub">Compare which cells lazy evaluation actually forces (blue) versus unforced thunks (grey). Click any cell to inspect its thunk and dependencies.</p>
+            </div>
+          </div>
+
+          <div class="interactive-controls">
+            <div class="field-group">
+              <label class="field-label" for="ch3-str-a">Source String (max 8)</label>
+              <input class="text-input" id="ch3-str-a" type="text" maxlength="8" value="HASKELL" oninput="updateCh3Matrix()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="ch3-str-b">Target String (max 8)</label>
+              <input class="text-input" id="ch3-str-b" type="text" maxlength="8" value="PASCAL" oninput="updateCh3Matrix()">
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn--secondary btn--sm" onclick="setCh3Preset('HASKELL','PASCAL')">HASKELL → PASCAL</button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="setCh3Preset('MONAD','MONOID')">MONAD → MONOID</button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="setCh3Preset('ALGEBRA','ALGEBRA')">Identical Match</button>
+            </div>
+          </div>
+
+          <div class="dp-split">
+            <div class="dp-table-wrap" id="ch3-matrix-wrap"></div>
+            <div class="dp-inspector" id="ch3-inspector" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 03</span>
+          <ul>
+            <li>Rebecca Skinner, <em>Effective Haskell</em> — edit distance implementation and automatic memoisation via thunks vs internal mutability.</li>
+            <li>Bryan O'Sullivan et al., <em>Real World Haskell</em> — boxed vs unboxed arrays in Haskell.</li>
+            <li>Richard Bird, <em>Introduction to Functional Programming</em> — structural induction over recursive structures.</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch3"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-3" onchange="toggleChapterComplete(3, this.checked)">
+            <span>Mark Chapter 03 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#ch-4">Next: Chapter 04 — Arrays &amp; the ST Monad →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           CHAPTER 4: MONOLITHIC ARRAYS AND THE ST MONAD
+           ========================================================= -->
+      <section class="chapter-section" id="ch-4">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">CORE CHAPTER 04</span>
+            <span class="dossier-meta">ST MONAD · STUARRAY · RANK-2 POLYMORPHISM</span>
+          </div>
+          <span class="index-num">CH 04</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Monolithic Arrays and the <code>ST</code> Monad</h2>
+          <p class="chapter-deck">When DP tables grow large or need <em>O</em>(1) in-place updates, the <code>ST</code> monad isolates local mutability behind a rank-2 type barrier—leaving the caller completely pure.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>Boxed lazy arrays shine when subproblem demand is sparse, yet every cell carries a heap pointer and a thunk header. Worse, trying to update an immutable array incrementally using the <code>(//)</code> operator forces an <em>O</em>(<em>n</em>) copy of the entire array on every step. As Philip Wadler and Simon Peyton Jones showed in <em>Imperative Functional Programming</em> and <em>Monads for Functional Programming</em>, compiler static analyses for single-threaded arrays are brittle; monads make single-threading explicit in the type system.</p>
+
+          <p>Haskell's <code>ST s</code> (<strong>State Thread</strong>) monad gives us mutable references (<code>STRef s a</code>) and mutable unboxed arrays (<code>STUArray s i e</code>, or <code>MVector s a</code>) with <em>O</em>(1) in-place writes—yet unlike <code>IO</code>, we can safely escape back to pure code via <code>runST</code>.</p>
+
+          <h3>How Rank-2 Types Prevent State Leakage</h3>
+          <p>Look closely at the signature of <code>runST</code> and <code>STRef</code>:</p>
+          <ul>
+            <li><code>newtype STRef s a</code> attaches a <strong>phantom type parameter <code>s</code></strong> that irrevocably knots each mutable variable to its enclosing state thread (<em>Thinking With Types</em>).</li>
+            <li><code>runST :: (forall s. ST s a) -&gt; a</code> uses <code>RankNTypes</code> so the polymorphic <code>s</code> is universally quantified <em>inside</em> the argument. Because the return type <code>a</code> cannot mention <code>s</code>, GHC rejects any attempt to return an <code>STRef s Int</code> or <code>STUArray s</code> out of <code>runST</code>.</li>
+            <li>For array outputs, <code>runSTUArray</code> executes the <code>ST</code> action and freezes the mutable array into an immutable <code>UArray</code> in <em>O</em>(1) without copying, because the type system guarantees no mutable alias remains accessible afterwards (<em>Real World Haskell</em>).</li>
+          </ul>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch04_StateThread.hs — Rolling Unboxed DP with STUArray &amp; Rank-2 Safety</span>
+              <span class="code-card-meta">Control.Monad.ST · Data.Array.ST · RankNTypes</span>
+            </div>
+            <pre class="code-pre"><code><span class="cm">{-# LANGUAGE RankNTypes #-}</span>
+<span class="kw">module</span> <span class="ty">Ch04_StateThread</span> <span class="kw">where</span>
+
+<span class="kw">import</span> <span class="ty">Control.Monad</span> (forM_)
+<span class="kw">import</span> <span class="ty">Control.Monad.ST</span> (<span class="ty">ST</span>, runST)
+<span class="kw">import</span> <span class="ty">Data.Array.ST</span> (<span class="ty">STUArray</span>, newArray, readArray, writeArray, runSTUArray)
+<span class="kw">import</span> <span class="ty">Data.Array.Unboxed</span> (<span class="ty">UArray</span>, (!))
+
+<span class="cm">-- Unbounded 0/1 Knapsack in O(capacity) unboxed memory, pure exterior</span>
+<span class="fn">knapsackTable</span> <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> [(<span class="ty">Int</span>, <span class="ty">Int</span>)] <span class="op">-&gt;</span> <span class="ty">UArray</span> <span class="ty">Int</span> <span class="ty">Int</span>
+<span class="fn">knapsackTable</span> cap items <span class="op">=</span> runSTUArray <span class="op">$</span> <span class="kw">do</span>
+  dp <span class="op">&lt;-</span> newArray (<span class="nu">0</span>, cap) <span class="nu">0</span> <span class="op">::</span> <span class="ty">ST</span> s (<span class="ty">STUArray</span> s <span class="ty">Int</span> <span class="ty">Int</span>)
+  forM_ items <span class="op">$</span> <span class="op">\</span>(weight, value) <span class="op">-&gt;</span>
+    forM_ [cap, cap <span class="op">-</span> <span class="nu">1</span> .. weight] <span class="op">$</span> <span class="op">\</span>w <span class="op">-&gt;</span> <span class="kw">do</span>
+      prev <span class="op">&lt;-</span> readArray dp (w <span class="op">-</span> weight)
+      curr <span class="op">&lt;-</span> readArray dp w
+      <span class="kw">let</span> <span class="op">!</span>best <span class="op">=</span> <span class="fn">max</span> curr (prev <span class="op">+</span> value)
+      writeArray dp w best
+  <span class="fn">return</span> dp
+
+<span class="fn">maxKnapsack</span> <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> [(<span class="ty">Int</span>, <span class="ty">Int</span>)] <span class="op">-&gt;</span> <span class="ty">Int</span>
+<span class="fn">maxKnapsack</span> cap items <span class="op">=</span> knapsackTable cap items <span class="op">!</span> cap
+
+<span class="cm">-- Type-level safety demonstration (fails to compile if uncommented):</span>
+<span class="cm">-- leakRef = runST (newSTRef (0 :: Int))</span>
+<span class="cm">-- Error: Couldn't match type 'a' with 'STRef s Int' because 's' would escape scope!</span></code></pre>
+          </div>
+        </div>
+
+        <!-- Explanatory SVG Diagram: ST Encapsulation -->
+        <div class="interactive-figure">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">Architecture of the <code>ST</code> Barrier and Zero-Copy <code>runSTUArray</code></h3>
+              <p class="interactive-sub">Comparing incremental immutable copies against single-threaded in-place mutation inside <code>runST</code>.</p>
+            </div>
+          </div>
+          <div class="diagram-stage">
+            <svg viewBox="0 0 820 260" role="img" aria-label="Diagram comparing O(n) immutable copying against O(1) in-place updates inside runST returning a zero-copy frozen UArray">
+              <!-- Pure outer boundary -->
+              <rect x="12" y="18" width="180" height="224" rx="6" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"/>
+              <text x="28" y="46" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--secondary)">PURE CALLER</text>
+              <text x="28" y="72" font-family="var(--font-body)" font-size="13" fill="var(--on-surface)">Referentially</text>
+              <text x="28" y="90" font-family="var(--font-body)" font-size="13" fill="var(--on-surface)">transparent API</text>
+              <rect x="28" y="114" width="148" height="44" rx="4" fill="var(--surface-container)" stroke="var(--outline-variant)"/>
+              <text x="38" y="133" font-family="var(--font-label)" font-size="11" fill="var(--on-surface)">knapsackTable ::</text>
+              <text x="38" y="149" font-family="var(--font-label)" font-size="11" fill="var(--tertiary)">UArray Int Int</text>
+              <text x="28" y="196" font-family="var(--font-label)" font-size="11" fill="var(--error)">STRef s blocked!</text>
+              <text x="28" y="213" font-family="var(--font-label)" font-size="10.5" fill="var(--on-surface-variant)">Phantom 's' cannot escape</text>
+
+              <!-- Rank-2 Barrier -->
+              <line x1="230" y1="12" x2="230" y2="248" stroke="var(--data-2)" stroke-width="3" stroke-dasharray="6 4"/>
+              <rect x="198" y="102" width="64" height="52" rx="4" fill="var(--primary-container)" stroke="var(--outline)"/>
+              <text x="230" y="124" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--on-primary-container)">runST</text>
+              <text x="230" y="141" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-primary-container)">forall s.</text>
+
+              <!-- ST s interior -->
+              <rect x="276" y="18" width="332" height="224" rx="6" fill="var(--cell-forced)" stroke="var(--secondary)" stroke-width="1.5"/>
+              <text x="294" y="46" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--secondary)">STATE THREAD (ST s)</text>
+              <text x="294" y="66" font-family="var(--font-body)" font-size="12.5" fill="var(--on-surface)">Single-threaded unboxed MutableByteArray#</text>
+
+              <!-- Memory cells -->
+              <rect x="294" y="88" width="54" height="44" rx="3" fill="var(--surface-container-low)" stroke="var(--secondary)"/>
+              <text x="321" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">dp[0]</text>
+              <text x="321" y="123" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-surface)">0</text>
+
+              <rect x="354" y="88" width="54" height="44" rx="3" fill="var(--surface-container-low)" stroke="var(--secondary)"/>
+              <text x="381" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">dp[1]</text>
+              <text x="381" y="123" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-surface)">12</text>
+
+              <rect x="414" y="88" width="54" height="44" rx="3" fill="var(--primary-container)" stroke="var(--outline)"/>
+              <text x="441" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-primary-container)">dp[2]</text>
+              <text x="441" y="123" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-primary-container)">25</text>
+
+              <rect x="474" y="88" width="54" height="44" rx="3" fill="var(--surface-container-low)" stroke="var(--secondary)"/>
+              <text x="501" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">dp[3]</text>
+              <text x="501" y="123" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-surface)">30</text>
+
+              <rect x="534" y="88" width="54" height="44" rx="3" fill="var(--surface-container-low)" stroke="var(--secondary)"/>
+              <text x="561" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">dp[w]</text>
+              <text x="561" y="123" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-surface)">42</text>
+
+              <text x="294" y="164" font-family="var(--font-label)" font-size="11.5" fill="var(--secondary)">writeArray dp 2 best  -- O(1) in-place update</text>
+              <text x="294" y="186" font-family="var(--font-body)" font-size="12.5" fill="var(--on-surface-variant)">No intermediate copies; unboxed values avoid thunk buildup.</text>
+              <text x="294" y="218" font-family="var(--font-label)" font-size="11" fill="var(--positive)">Zero I/O, zero global state, 100% deterministic.</text>
+
+              <!-- Zero copy freeze -->
+              <path d="M 608 130 L 648 130" stroke="var(--positive)" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+              <rect x="654" y="48" width="154" height="164" rx="6" fill="var(--positive-container)" stroke="var(--positive)" stroke-width="1.5"/>
+              <text x="670" y="76" font-family="var(--font-label)" font-size="11.5" font-weight="600" fill="var(--positive)">runSTUArray</text>
+              <text x="670" y="98" font-family="var(--font-body)" font-size="12.5" fill="var(--on-surface)">O(1) unsafeFreeze</text>
+              <text x="670" y="116" font-family="var(--font-body)" font-size="12.5" fill="var(--on-surface)">proven safe by type</text>
+              <text x="670" y="134" font-family="var(--font-body)" font-size="12.5" fill="var(--on-surface)">system: returns</text>
+              <text x="670" y="160" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--on-surface)">UArray Int Int</text>
+              <text x="670" y="186" font-family="var(--font-label)" font-size="10.5" fill="var(--positive)">0 extra bytes copied</text>
+
+              <defs>
+                <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <path d="M0,0 L0,6 L7,3 z" fill="var(--positive)"/>
+                </marker>
+              </defs>
+            </svg>
+          </div>
+          <p class="diagram-caption">GHC enforces single-threading via the universally quantified phantom variable <code>s</code>. Because the mutable array cannot outlive <code>runST</code>, <code>runSTUArray</code> safely freezes its backing memory in place without copying.</p>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 04</span>
+          <ul>
+            <li>Philip Wadler, <em>Monads for Functional Programming</em> &amp; <em>Comprehending Monads</em> — state-transformer array models.</li>
+            <li>Simon Peyton Jones &amp; Philip Wadler, <em>Imperative Functional Programming</em> — single-threaded monadic arrays.</li>
+            <li>Bryan O'Sullivan et al., <em>Real World Haskell</em> — Chapter 26 on <code>ST</code>, <code>STUArray</code>, and <code>runSTUArray</code>.</li>
+            <li>Sandy Maguire, <em>Thinking With Types</em> (phantom <code>s</code> in <code>STRef</code>) &amp; <em>Algebra-Driven Design</em> (using <code>ST s</code> for pure local state).</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch4"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-4" onchange="toggleChapterComplete(4, this.checked)">
+            <span>Mark Chapter 04 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#ch-5">Next: Chapter 05 — Origami &amp; Recursion Schemes →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           CHAPTER 5: RECURSION SCHEMES AND ORIGAMI DP
+           ========================================================= -->
+      <section class="chapter-section" id="ch-5">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill">CORE CHAPTER 05</span>
+            <span class="dossier-meta">ORIGAMI · HYLOMORPHISMS · HISTOMORPHISMS · DYNAMORPHISMS</span>
+          </div>
+          <span class="index-num">CH 05</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Recursion Schemes and Origami Dynamic Programming</h2>
+          <p class="chapter-deck">Origami programming replaces ad-hoc recursive equations with composable morphisms—culminating in histomorphisms and dynamorphisms that automate memoised table traversal.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>Jeremy Gibbons famously remarked that direct recursive equations are the "assembly language" of functional programming, and explicit self-calls the <code>goto</code>. In <strong>Origami Programming</strong>, we separate a data structure's recursive shape from the algebra of how each layer is combined. We begin by factoring recursion out of any base functor <code>f</code> via the fixed-point wrapper <code>Fix f</code>:</p>
+
+          <ul>
+            <li><strong>Catamorphism (<code>cata</code> / fold):</strong> Tears down a recursive structure bottom-up with an <em>algebra</em> <code>f a -&gt; a</code>.</li>
+            <li><strong>Anamorphism (<code>ana</code> / unfold):</strong> Grows a recursive structure top-down from a seed with a <em>coalgebra</em> <code>a -&gt; f a</code>.</li>
+            <li><strong>Hylomorphism (<code>hylo</code>):</strong> Composes <code>cata alg . ana coalg</code>. Under lazy evaluation, each generated subproblem node is immediately consumed and reclaimed—<strong>deforesting</strong> the intermediate call tree altogether.</li>
+            <li><strong>Histomorphism (<code>histo</code>):</strong> Standard <code>cata</code> sees only the immediate children's values. A histomorphism annotates every layer with a <code>Cofree f a</code> (often called <code>Attr f a</code>) carrying the entire history of prior sub-results, enabling course-of-values DP (e.g. Fibonacci, coin change, or staircase jumping).</li>
+            <li><strong>Dynamorphism (<code>dyna</code>):</strong> Introduced by Kabanov and Vene (2006), <code>dyna alg coalg</code> fuses a histomorphism with an anamorphism—capturing full dynamic programming over any functorial state space without building an explicit intermediate tree.</li>
+          </ul>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch05_OrigamiDP.hs — Fix, Hylomorphism, Histomorphism, and Dynamorphism</span>
+              <span class="code-card-meta">DeriveFunctor · Fix · Cofree · Dyna</span>
+            </div>
+            <pre class="code-pre"><code><span class="cm">{-# LANGUAGE DeriveFunctor #-}</span>
+<span class="kw">module</span> <span class="ty">Ch05_OrigamiDP</span> <span class="kw">where</span>
+
+<span class="cm">-- 1. Fixed-point type tying the recursive knot</span>
+<span class="kw">newtype</span> <span class="ty">Fix</span> f <span class="op">=</span> <span class="ty">Fix</span> { unFix <span class="op">::</span> f (<span class="ty">Fix</span> f) }
+
+<span class="fn">cata</span> <span class="op">::</span> <span class="ty">Functor</span> f <span class="op">=&gt;</span> (f a <span class="op">-&gt;</span> a) <span class="op">-&gt;</span> <span class="ty">Fix</span> f <span class="op">-&gt;</span> a
+<span class="fn">cata</span> alg <span class="op">=</span> alg <span class="op">.</span> <span class="fn">fmap</span> (cata alg) <span class="op">.</span> unFix
+
+<span class="fn">ana</span> <span class="op">::</span> <span class="ty">Functor</span> f <span class="op">=&gt;</span> (a <span class="op">-&gt;</span> f a) <span class="op">-&gt;</span> a <span class="op">-&gt;</span> <span class="ty">Fix</span> f
+<span class="fn">ana</span> coalg <span class="op">=</span> <span class="ty">Fix</span> <span class="op">.</span> <span class="fn">fmap</span> (ana coalg) <span class="op">.</span> coalg
+
+<span class="cm">-- Deforested hylomorphism: never allocates Fix f</span>
+<span class="fn">hylo</span> <span class="op">::</span> <span class="ty">Functor</span> f <span class="op">=&gt;</span> (f b <span class="op">-&gt;</span> b) <span class="op">-&gt;</span> (a <span class="op">-&gt;</span> f a) <span class="op">-&gt;</span> a <span class="op">-&gt;</span> b
+<span class="fn">hylo</span> alg coalg <span class="op">=</span> alg <span class="op">.</span> <span class="fn">fmap</span> (hylo alg coalg) <span class="op">.</span> coalg
+
+<span class="cm">-- 2. Cofree (Attr) stores memoised subproblem history at every step</span>
+<span class="kw">data</span> <span class="ty">Attr</span> f a <span class="op">=</span> <span class="ty">Attr</span> { attribute <span class="op">::</span> a, hole <span class="op">::</span> f (<span class="ty">Attr</span> f a) }
+
+<span class="fn">histo</span> <span class="op">::</span> <span class="ty">Functor</span> f <span class="op">=&gt;</span> (f (<span class="ty">Attr</span> f a) <span class="op">-&gt;</span> a) <span class="op">-&gt;</span> <span class="ty">Fix</span> f <span class="op">-&gt;</span> a
+<span class="fn">histo</span> alg <span class="op">=</span> attribute <span class="op">.</span> cata (\fa <span class="op">-&gt;</span> <span class="ty">Attr</span> (alg fa) fa)
+
+<span class="cm">-- 3. Dynamorphism: general DP over an unfolded NatF table</span>
+<span class="fn">dyna</span> <span class="op">::</span> <span class="ty">Functor</span> f <span class="op">=&gt;</span> (f (<span class="ty">Attr</span> f b) <span class="op">-&gt;</span> b) <span class="op">-&gt;</span> (a <span class="op">-&gt;</span> f a) <span class="op">-&gt;</span> a <span class="op">-&gt;</span> b
+<span class="fn">dyna</span> alg coalg <span class="op">=</span> attribute <span class="op">.</span> hylo (\fa <span class="op">-&gt;</span> <span class="ty">Attr</span> (alg fa) fa) coalg
+
+<span class="cm">-- Example: O(n) Fibonacci via dyna (NatF base functor)</span>
+<span class="kw">data</span> <span class="ty">NatF</span> r <span class="op">=</span> <span class="ty">ZeroF</span> <span class="op">|</span> <span class="ty">SuccF</span> r <span class="kw">deriving</span> <span class="ty">Functor</span>
+
+<span class="fn">fibDyna</span> <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> <span class="ty">Integer</span>
+<span class="fn">fibDyna</span> <span class="op">=</span> dyna fibAlg natCoalg
+  <span class="kw">where</span>
+    natCoalg <span class="nu">0</span> <span class="op">=</span> <span class="ty">ZeroF</span>
+    natCoalg n <span class="op">=</span> <span class="ty">SuccF</span> (n <span class="op">-</span> <span class="nu">1</span>)
+
+    fibAlg <span class="ty">ZeroF</span>                       <span class="op">=</span> <span class="nu">0</span>
+    fibAlg (<span class="ty">SuccF</span> (<span class="ty">Attr</span> _ <span class="ty">ZeroF</span>))      <span class="op">=</span> <span class="nu">1</span>
+    fibAlg (<span class="ty">SuccF</span> (<span class="ty">Attr</span> a (<span class="ty">SuccF</span> b))) <span class="op">=</span> a <span class="op">+</span> attribute b</code></pre>
+          </div>
+        </div>
+
+        <!-- Explanatory SVG Diagram: Origami Schemes -->
+        <div class="interactive-figure">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">Origami Recursion Schemes: From Hylomorphism to Dynamorphism</h3>
+              <p class="interactive-sub">How <code>dyna</code> combines coalgebraic unfolding with a memoised <code>Attr f b</code> history chain.</p>
+            </div>
+          </div>
+          <div class="diagram-stage">
+            <svg viewBox="0 0 820 240" role="img" aria-label="Diagram showing Seed a flowing through coalgebra ana to Fix f and folding via cata into b, with hylo deforestation and dyna Cofree history chain">
+              <!-- Seed -->
+              <rect x="20" y="88" width="110" height="64" rx="5" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.5"/>
+              <text x="75" y="114" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--secondary)">Seed a</text>
+              <text x="75" y="134" text-anchor="middle" font-family="var(--font-body)" font-size="12" fill="var(--on-surface-variant)">(n = 5)</text>
+
+              <!-- Ana arrow -->
+              <path d="M 132 120 L 240 120" stroke="var(--data-1)" stroke-width="2" marker-end="url(#arrow-blue)"/>
+              <text x="186" y="108" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--secondary)">coalg :: a → f a</text>
+              <text x="186" y="140" text-anchor="middle" font-family="var(--font-label)" font-size="10.5" fill="var(--on-surface-variant)">ana (unfold)</text>
+
+              <!-- Deforested Middle -->
+              <rect x="248" y="42" width="230" height="156" rx="6" fill="var(--surface-container)" stroke="var(--data-context)" stroke-width="1.5" stroke-dasharray="5 4"/>
+              <text x="363" y="68" text-anchor="middle" font-family="var(--font-label)" font-size="11.5" font-weight="600" fill="var(--on-surface-variant)">VIRTUAL Fix f (Deforested)</text>
+
+              <!-- Attr nodes inside -->
+              <rect x="270" y="86" width="186" height="44" rx="4" fill="var(--primary-container)" stroke="var(--outline)"/>
+              <text x="363" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--on-primary-container)">Attr f b = (b, f (Attr f b))</text>
+              <text x="363" y="122" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-primary-container)">f(n-1) · f(n-2) · ... memoised</text>
+
+              <text x="363" y="160" text-anchor="middle" font-family="var(--font-body)" font-size="12" fill="var(--on-surface)">In hylo/dyna, intermediate Fix</text>
+              <text x="363" y="178" text-anchor="middle" font-family="var(--font-body)" font-size="12" fill="var(--on-surface)">nodes are fused away on demand.</text>
+
+              <!-- Cata arrow -->
+              <path d="M 480 120 L 600 120" stroke="var(--data-2)" stroke-width="2.5" marker-end="url(#arrow-gold)"/>
+              <text x="540" y="106" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--tertiary)">f (Attr f b) → b</text>
+              <text x="540" y="140" text-anchor="middle" font-family="var(--font-label)" font-size="10.5" fill="var(--on-surface-variant)">histo (fold w/ history)</text>
+
+              <!-- Result -->
+              <rect x="608" y="88" width="188" height="64" rx="5" fill="var(--positive-container)" stroke="var(--positive)" stroke-width="1.5"/>
+              <text x="702" y="114" text-anchor="middle" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--positive)">Result b</text>
+              <text x="702" y="134" text-anchor="middle" font-family="var(--font-body)" font-size="12" fill="var(--on-surface)">attribute root (O(n))</text>
+
+              <!-- Bottom dyna span -->
+              <path d="M 75 162 L 75 216 L 702 216 L 702 162" fill="none" stroke="var(--secondary)" stroke-width="1.5"/>
+              <rect x="305" y="203" width="165" height="24" rx="3" fill="var(--secondary)"/>
+              <text x="387" y="219" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--on-primary)">dyna alg coalg</text>
+
+              <defs>
+                <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <path d="M0,0 L0,6 L7,3 z" fill="var(--data-1)"/>
+                </marker>
+                <marker id="arrow-gold" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <path d="M0,0 L0,6 L7,3 z" fill="var(--data-2)"/>
+                </marker>
+              </defs>
+            </svg>
+          </div>
+          <p class="diagram-caption">In <code>dyna</code>, the coalgebra generates subproblem dependencies while the histomorphism wraps solved answers inside <code>Attr f b</code>, giving the algebra constant-time access to arbitrary earlier layers.</p>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 05</span>
+          <ul>
+            <li>Jeremy Gibbons, <em>Origami Programming</em> (in <em>The Fun of Programming</em>, 2003) &amp; <em>Datatype-Generic Programming</em>.</li>
+            <li>Ryan Lemmer, <em>Haskell Design Patterns</em> — Origami programming and <code>Fix</code>.</li>
+            <li>Jevgeni Kabanov &amp; Varmo Vene, <em>Recursion Schemes for Dynamic Programming</em> (MPC 2006).</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch5"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-5" onchange="toggleChapterComplete(5, this.checked)">
+            <span>Mark Chapter 05 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#ch-6">Next: Chapter 06 — Parallel DP Strategies →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           CHAPTER 6: PARALLEL DYNAMIC PROGRAMMING STRATEGIES
+           ========================================================= -->
+      <section class="chapter-section" id="ch-6">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill dossier-pill--advanced">ADVANCED CHAPTER 06</span>
+            <span class="dossier-meta">PAR/PSEQ · CONTROL.PARALLEL.STRATEGIES · MONAD.PAR</span>
+          </div>
+          <span class="index-num">CH 06</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Parallel Dynamic Programming Strategies</h2>
+          <p class="chapter-deck">Purity guarantees deterministic parallelism: annotate evaluation strategies independently of the recurrence, and parallelise DP tables along dependency anti-diagonals.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>Traditional multithreaded dynamic programming requires locks, barriers, and careful synchronisation to prevent race conditions. In Haskell, pure functions cannot mutate shared state—making <strong>deterministic parallelism</strong> effortless to reason about. If two subproblems on the same wavefront are independent, evaluating them simultaneously always produces the exact same answer.</p>
+
+          <h3>From <code>par</code>/<code>pseq</code> to Evaluation Strategies</h3>
+          <p>At the lowest level, <code>Control.Parallel</code> provides two combinators: <code>par a b</code> sparks <code>a</code> for potential parallel evaluation to WHNF while returning <code>b</code>, and <code>pseq a b</code> strictly evaluates <code>a</code> to WHNF before returning <code>b</code> (unlike <code>seq</code>, which allows the compiler to reorder evaluation). Scattering <code>par</code> and <code>pseq</code> throughout a recurrence quickly clutters the algorithm.</p>
+
+          <p>The <code>Control.Parallel.Strategies</code> module cleanly separates <em>what</em> to compute from <em>how</em> to evaluate it using <code>Strategy a = a -&gt; Eval a</code> and the <code>using</code> combinator:</p>
+          <ul>
+            <li><code>r0</code> — perform no evaluation (leave as a thunk).</li>
+            <li><code>rseq</code> — evaluate sequentially to Weak Head Normal Form.</li>
+            <li><code>rpar</code> — spark parallel evaluation of the argument.</li>
+            <li><code>rdeepseq</code> — fully evaluate to Normal Form via <code>NFData</code> (<code>rnf</code>), ensuring parallel workers do not return half-evaluated thunks to the main thread.</li>
+          </ul>
+
+          <h3>Sparks, HECs, and Granularity</h3>
+          <p>Calling <code>rpar</code> creates a <strong>spark</strong> pointing to a thunk in a global spark pool. Operating-system threads managed by the GHC runtime—called <strong>Haskell Execution Contexts (HECs)</strong>—steal sparks when idle. However, creating millions of tiny sparks for single integer additions wastes more time managing the spark pool than computing. Instead, use <code>parListChunk size rdeepseq</code> to batch independent cells along a DP <strong>wavefront (anti-diagonal)</strong>, or use <code>Control.Monad.Par</code> with explicit <code>IVar</code> dataflow channels when tasks form an irregular DAG.</p>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch06_ParallelDP.hs — Anti-Diagonal Strategies &amp; Control.Monad.Par</span>
+              <span class="code-card-meta">ghc -O2 -threaded -rtsopts · +RTS -N4</span>
+            </div>
+            <pre class="code-pre"><code><span class="kw">module</span> <span class="ty">Ch06_ParallelDP</span> <span class="kw">where</span>
+
+<span class="kw">import</span> <span class="ty">Control.Parallel.Strategies</span> (<span class="ty">Strategy</span>, parListChunk, rdeepseq, using)
+<span class="kw">import</span> <span class="ty">Control.Monad.Par</span> (<span class="ty">Par</span>, runPar, spawn, get)
+
+<span class="cm">-- 1. Parallelise each independent wavefront row/diagonal in chunks</span>
+<span class="fn">evalWavefront</span> <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> [<span class="ty">Int</span>] <span class="op">-&gt;</span> [<span class="ty">Int</span>]
+<span class="fn">evalWavefront</span> chunkSize diag <span class="op">=</span>
+  diag <span class="op">`using`</span> parListChunk chunkSize rdeepseq
+
+<span class="cm">-- 2. Divide-and-conquer parallel recursion with Control.Monad.Par IVars</span>
+<span class="fn">parFib</span> <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> <span class="ty">Int</span> <span class="op">-&gt;</span> <span class="ty">Integer</span>
+<span class="fn">parFib</span> threshold n <span class="op">=</span> runPar (go n)
+  <span class="kw">where</span>
+    go k
+      <span class="op">|</span> k <span class="op">&lt;=</span> threshold <span class="op">=</span> <span class="fn">return</span> (seqFib k)
+      <span class="op">|</span> otherwise      <span class="op">=</span> <span class="kw">do</span>
+          iv1 <span class="op">&lt;-</span> spawn (go (k <span class="op">-</span> <span class="nu">1</span>))  <span class="cm">-- creates IVar &amp; forks pure task</span>
+          iv2 <span class="op">&lt;-</span> spawn (go (k <span class="op">-</span> <span class="nu">2</span>))
+          a   <span class="op">&lt;-</span> get iv1
+          b   <span class="op">&lt;-</span> get iv2
+          <span class="fn">return</span> (a <span class="op">+</span> b)
+
+    seqFib <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> <span class="ty">Integer</span>
+    seqFib m <span class="op">=</span> fibs <span class="op">!!</span> m
+      <span class="kw">where</span> fibs <span class="op">=</span> <span class="nu">0</span> <span class="op">:</span> <span class="nu">1</span> <span class="op">:</span> <span class="fn">zipWith</span> (<span class="op">+</span>) fibs (<span class="fn">tail</span> fibs)</code></pre>
+          </div>
+        </div>
+
+        <!-- Interactive Figure 6: Parallel Wavefront Simulator -->
+        <div class="interactive-figure" id="fig-ch6">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">Wavefront DP &amp; Spark Granularity Simulator (6×6 Grid)</h3>
+              <p class="interactive-sub">Step through anti-diagonals <em>k</em> = 0..10 to see how HEC cores steal sparks and why chunking beats per-cell sparking.</p>
+            </div>
+          </div>
+
+          <div class="interactive-controls">
+            <div class="field-group">
+              <label class="field-label" for="ch6-cores">GHC Runtime Cores</label>
+              <select class="select-input" id="ch6-cores" onchange="renderCh6Wavefront()">
+                <option value="1">+RTS -N1 (1 HEC)</option>
+                <option value="2">+RTS -N2 (2 HECs)</option>
+                <option value="4" selected>+RTS -N4 (4 HECs)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="ch6-strat">Evaluation Strategy</label>
+              <select class="select-input" id="ch6-strat" onchange="renderCh6Wavefront()">
+                <option value="seq">Sequential (rseq)</option>
+                <option value="fine">Fine-grained (rpar per cell)</option>
+                <option value="chunk" selected>Chunked Wavefront (parListChunk)</option>
+              </select>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn--secondary btn--sm" onclick="stepCh6Wave(-1)">Prev Wave</button>
+              <button type="button" class="btn btn--primary btn--sm" onclick="stepCh6Wave(1)">Next Wave</button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick="resetCh6Wave()">Reset</button>
+            </div>
+          </div>
+
+          <div class="dp-split">
+            <div>
+              <span class="dossier-meta" id="ch6-wave-label">WAVE k = 0 (1 CELL ON DIAGONAL)</span>
+              <div class="wave-grid" id="ch6-wave-grid" style="margin-top: var(--space-sm);"></div>
+            </div>
+            <div class="dp-inspector" id="ch6-metrics" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 06</span>
+          <ul>
+            <li>Bryan O'Sullivan et al., <em>Real World Haskell</em> — Chapter 24 on <code>par</code>, <code>pseq</code>, <code>NFData</code>, and <code>Control.Parallel.Strategies</code>.</li>
+            <li>Philipp Hagenlocher, <em>Haskell Bookcamp</em> — Chapter 13 on sparks, HECs, and <code>parVectorChunk</code>.</li>
+            <li>Nishant Shukla, <em>Haskell Data Analysis Cookbook</em> — Chapter 9 on <code>runEval</code>, <code>Control.Monad.Par</code>, and <code>-threaded -rtsopts</code>.</li>
+            <li>Pavel Ryzhov, <em>Haskell Financial Data Modeling</em> — Chapter 5 on separating evaluation strategy from algorithm.</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch6"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-6" onchange="toggleChapterComplete(6, this.checked)">
+            <span>Mark Chapter 06 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#ch-7">Next: Chapter 07 — Profiling &amp; GHC Core →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           CHAPTER 7: PROFILING, BENCHMARKING, AND GHC CORE
+           ========================================================= -->
+      <section class="chapter-section" id="ch-7">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill dossier-pill--advanced">ADVANCED CHAPTER 07</span>
+            <span class="dossier-meta">HEAP PROFILING · CRITERION · GHC CORE · REFINEMENT TYPES</span>
+          </div>
+          <span class="index-num">CH 07</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Profiling, Benchmarking, and GHC Core Inspection</h2>
+          <p class="chapter-deck">Asymptotic Big-O ignores thunk allocations and pointer chasing. Heap profiles, strict benchmarks, and GHC Core verify that your DP loop compiles down to unboxed machine arithmetic.</p>
+        </header>
+
+        <div class="chapter-body">
+          <p>Even an algorithm with textbook <em>O</em>(<em>n</em> · <em>m</em>) time complexity can stall or exhaust memory if lazy thunks accumulate silently. As seen in <em>Effective Haskell</em>, writing to an <code>IORef</code> (or boxed <code>STRef</code>) does not force the new value—it simply stores a growing thunk chain inside the reference until the end of the program.</p>
+
+          <h3>1. Time &amp; Heap Profiling Flags</h3>
+          <p>Compile with profiling enabled and examine both cost-centre time and closure-type heap residency:</p>
+          <ul>
+            <li><code>ghc -O2 -prof -fprof-auto -rtsopts Main.hs</code> — instruments all top-level bindings.</li>
+            <li><code>./Main +RTS -p -s</code> — produces <code>Main.prof</code> (time &amp; allocation percentages per function) and GC pause statistics.</li>
+            <li><code>./Main +RTS -hy</code> or <code>-hc</code> — generates a heap profile broken down by closure type (revealing unwanted <code>THUNK</code> mountains) or cost centre.</li>
+          </ul>
+
+          <h3>2. Avoiding the Lazy Benchmark Trap</h3>
+          <p>As <em>Haskell Data Analysis Cookbook</em> notes, evaluating <code>length [5^5^5, 6^6^6]</code> never touches the expensive arithmetic inside the list. Benchmarking harnesses such as <code>criterion</code> or <code>tasty-bench</code> avoid this trap by distinguishing <code>whnf</code> from <code>nf</code> (normal form via <code>NFData</code>), forcing the entire DP output before stopping the clock.</p>
+
+          <h3>3. Reading GHC Core (<code>-ddump-simpl</code>)</h3>
+          <p>GHC translates Haskell into <strong>Core</strong>—a small, explicitly typed functional intermediate language—before generating machine code. Inspecting Core with <code>ghc -O2 -ddump-simpl -dsuppress-all</code> verifies three decisive optimisations:</p>
+          <ul>
+            <li><strong>Unboxing &amp; Worker/Wrapper:</strong> Boxed <code>Int</code> values (which may be bottom or thunks) are unpacked into raw machine registers <code>Int#</code> inside inner loops.</li>
+            <li><strong>Zero Thunk Allocation:</strong> Strict <code>case</code> expressions force arguments eagerly instead of allocating heap closures (<code>let</code> bindings in Core).</li>
+            <li><strong>Stream Fusion:</strong> Intermediate <code>Yield</code> / <code>Skip</code> states vanish completely into self-recursive tail calls.</li>
+          </ul>
+
+          <h3>4. Static Invariants with Refinement Types</h3>
+          <p>Beyond runtime profiling, libraries like <strong>LiquidHaskell</strong> and <strong>Refined</strong> allow DP bounds and structural invariants (such as strictly increasing lists <code>IncList</code> or height-balanced AVL trees) to be proven statically at compile time, eliminating dead-code bounds checks.</p>
+
+          <div class="code-card">
+            <div class="code-card-header">
+              <span class="code-card-title">Ch07_CoreAndBench.hs — Strict Worker-Wrapper &amp; LiquidHaskell Invariant</span>
+              <span class="code-card-meta">GHC Core · Strictness · Refinement Types</span>
+            </div>
+            <pre class="code-pre"><code><span class="cm">{-# LANGUAGE BangPatterns #-}</span>
+<span class="kw">module</span> <span class="ty">Ch07_CoreAndBench</span> <span class="kw">where</span>
+
+<span class="cm">-- Strictly unboxed worker-wrapper loop (compiles to Int# registers in Core)</span>
+<span class="fn">fibFast</span> <span class="op">::</span> <span class="ty">Int</span> <span class="op">-&gt;</span> <span class="ty">Int</span>
+<span class="fn">fibFast</span> n <span class="op">=</span> go n <span class="nu">0</span> <span class="nu">1</span>
+  <span class="kw">where</span>
+    go <span class="op">!</span><span class="nu">0</span> <span class="op">!</span>a <span class="op">!</span>_ <span class="op">=</span> a
+    go <span class="op">!</span>k <span class="op">!</span>a <span class="op">!</span>b <span class="op">=</span> go (k <span class="op">-</span> <span class="nu">1</span>) b (a <span class="op">+</span> b)
+
+<span class="cm">{-@ type PosInt = {v:Int | v &gt; 0} @-}</span>
+<span class="cm">-- LiquidHaskell proves recursive DP lookups stay strictly within bounds</span></code></pre>
+          </div>
+        </div>
+
+        <!-- Interactive Figure 7: GHC Core & Asymptotic Trade-off Explorer -->
+        <div class="interactive-figure" id="fig-ch7">
+          <div class="interactive-head">
+            <div>
+              <h3 class="interactive-title">GHC Core &amp; Heap Architecture Inspector</h3>
+              <p class="interactive-sub">Select an implementation strategy to inspect its asymptotic heap footprint and representative GHC Core output.</p>
+            </div>
+          </div>
+
+          <div class="btn-row" style="margin-bottom: var(--space-md);">
+            <button type="button" class="btn btn--secondary btn--sm btn--active" id="ch7-tab-leaky" onclick="selectCh7Profile('leaky')">1. Leaky Boxed Fold</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="ch7-tab-array" onclick="selectCh7Profile('array')">2. Lazy Data.Array</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="ch7-tab-stu" onclick="selectCh7Profile('stu')">3. STUArray + Unboxed Loop</button>
+          </div>
+
+          <div class="dp-split">
+            <div class="code-card" style="margin: 0;">
+              <div class="code-card-header">
+                <span class="code-card-title" id="ch7-core-title">Simplified GHC Core (-ddump-simpl)</span>
+                <span class="code-card-meta" id="ch7-core-badge">THUNK ALLOCATION</span>
+              </div>
+              <pre class="code-pre" id="ch7-core-code"></pre>
+            </div>
+            <div class="dp-inspector" id="ch7-core-notes" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="further-reading">
+          <span class="dossier-meta">Further Reading · Chapter 07</span>
+          <ul>
+            <li>Philipp Hagenlocher, <em>Haskell Bookcamp</em> — <code>StrictData</code>, sharing space leaks, and evaluation diagnostics.</li>
+            <li>Rebecca Skinner, <em>Effective Haskell</em> — thunk accumulation in <code>IORef</code> and strictness analysis.</li>
+            <li>Pavel Ryzhov, <em>Haskell Financial Data Modeling</em> — stream fusion rules and Cabal test/benchmark suites.</li>
+            <li>Nishant Shukla, <em>Haskell Data Analysis Cookbook</em> — lazy evaluation pitfalls when timing benchmarks.</li>
+            <li>Ranjit Jhala et al., <em>Programming with Refinement Types (LiquidHaskell Tutorial)</em> &amp; Hackage <code>Refined</code> documentation.</li>
+          </ul>
+        </div>
+
+        <div class="quiz-panel" id="quiz-ch7"></div>
+
+        <div class="chapter-footer">
+          <label class="complete-toggle">
+            <input type="checkbox" id="chk-ch-7" onchange="toggleChapterComplete(7, this.checked)">
+            <span>Mark Chapter 07 complete</span>
+          </label>
+          <a class="btn btn--secondary btn--sm" href="#appendix-glossary">Continue to Reference Appendices →</a>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           APPENDIX A1: GLOSSARY OF TERMS
+           ========================================================= -->
+      <section class="chapter-section" id="appendix-glossary">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill dossier-pill--ref">APPENDIX A1</span>
+            <span class="dossier-meta">24 CORE TERMS · SEARCHABLE INDEX</span>
+          </div>
+          <span class="index-num">GLOSSARY</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Glossary of Functional &amp; Dynamic Programming Terms</h2>
+          <p class="chapter-deck">Concise definitions grounded in the textbook's chapters and source literature.</p>
+        </header>
+
+        <div class="interactive-controls">
+          <div class="field-group" style="flex: 1 1 240px;">
+            <label class="field-label" for="glossary-search">Filter Terms</label>
+            <input class="text-input" id="glossary-search" type="search" placeholder="Type term or concept (e.g. thunk, hylo, ST)..." oninput="filterGlossary()">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="glossary-cat">Category</label>
+            <select class="select-input" id="glossary-cat" onchange="filterGlossary()">
+              <option value="all">All Categories</option>
+              <option value="Evaluation">Evaluation &amp; Laziness</option>
+              <option value="State">Data &amp; Mutable State</option>
+              <option value="Origami">Origami &amp; Schemes</option>
+              <option value="Parallelism">Parallelism</option>
+              <option value="Core">Core &amp; Verification</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card-grid" id="glossary-grid"></div>
+      </section>
+
+      <!-- =========================================================
+           APPENDIX A2: KEY HASKELL LIBRARIES
+           ========================================================= -->
+      <section class="chapter-section" id="appendix-libraries">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill dossier-pill--ref">APPENDIX A2</span>
+            <span class="dossier-meta">PACKAGES · MODULES · WHEN TO REACH FOR EACH</span>
+          </div>
+          <span class="index-num">LIBRARIES</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Key Haskell Libraries for Dynamic Programming</h2>
+          <p class="chapter-deck">Essential Hackage packages and standard modules from the textbook's seven chapters.</p>
+        </header>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Package</th>
+                <th>Key Modules &amp; Types</th>
+                <th>Role in Dynamic Programming</th>
+                <th>Primary Chapter</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>base</code></td>
+                <td><code>Data.List (foldl')</code>, <code>Control.Monad.ST</code>, <code>Data.STRef</code></td>
+                <td>Strict left folds, pure state threads, and local mutable scalar cells.</td>
+                <td>Ch 01, Ch 04</td>
+              </tr>
+              <tr>
+                <td><code>array</code></td>
+                <td><code>Data.Array</code>, <code>Data.Array.ST (STUArray)</code>, <code>Data.Array.Unboxed (UArray)</code></td>
+                <td>Boxed lazy memoisation tables (tying the knot) and unboxed mutable DP arrays.</td>
+                <td>Ch 03, Ch 04</td>
+              </tr>
+              <tr>
+                <td><code>containers</code></td>
+                <td><code>Data.Map.Lazy</code>, <code>Data.IntMap</code>, <code>Data.Sequence</code></td>
+                <td>Sparse DP state spaces indexed by arbitrary keys without pre-allocating a dense grid.</td>
+                <td>Ch 03</td>
+              </tr>
+              <tr>
+                <td><code>vector</code></td>
+                <td><code>Data.Vector.Unboxed</code>, <code>Data.Vector.Mutable</code></td>
+                <td>Cache-friendly unboxed DP arrays backed by GHC stream fusion (<code>Yield/Skip/Done</code>).</td>
+                <td>Ch 02, Ch 07</td>
+              </tr>
+              <tr>
+                <td><code>parallel</code></td>
+                <td><code>Control.Parallel (par, pseq)</code>, <code>Control.Parallel.Strategies</code></td>
+                <td>Deterministic evaluation strategies (<code>rpar</code>, <code>rseq</code>, <code>rdeepseq</code>, <code>parListChunk</code>).</td>
+                <td>Ch 06</td>
+              </tr>
+              <tr>
+                <td><code>monad-par</code></td>
+                <td><code>Control.Monad.Par (Par, IVar, spawn, get)</code></td>
+                <td>Explicit dataflow task graphs for irregular parallel DP DAGs.</td>
+                <td>Ch 06</td>
+              </tr>
+              <tr>
+                <td><code>deepseq</code></td>
+                <td><code>Control.DeepSeq (NFData, rnf, force)</code></td>
+                <td>Forcing full Normal Form inside parallel workers and benchmark harnesses.</td>
+                <td>Ch 01, Ch 06, Ch 07</td>
+              </tr>
+              <tr>
+                <td><code>primitive</code></td>
+                <td><code>Control.Monad.Primitive (PrimMonad)</code>, <code>Data.Primitive.MutVar</code></td>
+                <td>Unified abstraction over <code>ST s</code> and <code>IO</code> mutable arrays and byte buffers.</td>
+                <td>Ch 04</td>
+              </tr>
+              <tr>
+                <td><code>recursion-schemes</code></td>
+                <td><code>Data.Functor.Foldable (Fix, cata, ana, hylo, histo, dyna)</code></td>
+                <td>Composable origami morphisms and memoised course-of-values DP schemes.</td>
+                <td>Ch 05</td>
+              </tr>
+              <tr>
+                <td><code>stm</code></td>
+                <td><code>Control.Concurrent.STM (STM, TVar, atomically)</code></td>
+                <td>Composable software transactional memory when concurrent workers share mutable caches.</td>
+                <td>Ch 06</td>
+              </tr>
+              <tr>
+                <td><code>criterion</code> / <code>tasty-bench</code></td>
+                <td><code>Criterion.Main (bench, nf, whnf)</code></td>
+                <td>Statistically sound micro-benchmarking that forces normal form to defeat laziness traps.</td>
+                <td>Ch 07</td>
+              </tr>
+              <tr>
+                <td><code>liquidhaskell</code></td>
+                <td><code>{-@ ... @-}</code> refinement annotations</td>
+                <td>SMT-backed static verification of DP array bounds, termination, and structural invariants.</td>
+                <td>Ch 07</td>
+              </tr>
+              <tr>
+                <td><code>refined</code></td>
+                <td><code>Refined (Refined, Predicate, FromTo, weaken)</code></td>
+                <td>Type-level smart constructors enforcing range predicates on DP inputs.</td>
+                <td>Ch 07</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           APPENDIX A3: KEY GHC LANGUAGE PRAGMAS
+           ========================================================= -->
+      <section class="chapter-section" id="appendix-pragmas">
+        <div class="dossier-bar">
+          <div class="dossier-bar-left">
+            <span class="dossier-pill dossier-pill--ref">APPENDIX A3</span>
+            <span class="dossier-meta">COMPILER EXTENSIONS · STRICTNESS · TYPES</span>
+          </div>
+          <span class="index-num">PRAGMAS</span>
+        </div>
+
+        <header class="chapter-header">
+          <h2 class="chapter-title">Key GHC Language Pragmas</h2>
+          <p class="chapter-deck">Language extensions frequently paired with strict accumulators, mutable state threads, and recursion schemes.</p>
+        </header>
+
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pragma</th>
+                <th>Purpose &amp; Mechanics</th>
+                <th>Typical DP Usage</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>{-# LANGUAGE BangPatterns #-}</code></td>
+                <td>Allows <code>!x</code> on function arguments and <code>let</code> bindings to force WHNF before entering the body.</td>
+                <td>Preventing thunk chains in rolling DP accumulators (<code>go !acc</code>).</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE StrictData #-}</code></td>
+                <td>Makes all data constructor fields strict by default unless marked lazy with <code>~</code>.</td>
+                <td>Eliminating unexpected heap thunks inside DP state records (<em>Haskell Bookcamp</em>).</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE RankNTypes #-}</code></td>
+                <td>Enables universally quantified polymorphic types inside function arguments (<code>forall s. ST s a</code>).</td>
+                <td>Powering <code>runST</code> so local <code>STRef</code> / <code>STUArray</code> references cannot escape.</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE ScopedTypeVariables #-}</code></td>
+                <td>Brings type variables from an outer signature into scope inside <code>where</code> and <code>do</code> blocks.</td>
+                <td>Annotating <code>dp :: ST s (STUArray s Int Int)</code> inside <code>runST</code> helpers.</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE TypeApplications #-}</code></td>
+                <td>Passes explicit type arguments with <code>@Type</code> when type inference is ambiguous.</td>
+                <td>Disambiguating polymorphic array element types or <code>Refined</code> predicates.</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE GADTs #-}</code></td>
+                <td>Generalised Algebraic Data Types refine type parameters when pattern matching constructors.</td>
+                <td>Encoding typed DP ASTs and length-indexed state transitions (<em>Production Haskell</em>).</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE DeriveFunctor #-}</code></td>
+                <td>Automatically generates valid <code>Functor</code> instances for base recursive pattern functors.</td>
+                <td>Defining <code>NatF</code>, <code>ListF</code>, or <code>TreeF</code> for <code>cata</code>, <code>hylo</code>, and <code>dyna</code>.</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE DeriveFoldable #-}</code> &amp; <code>DeriveTraversable</code></td>
+                <td>Auto-derives structural folds and effectful traversals over container functors.</td>
+                <td>Accumulating costs or parallelising child evaluations across generic DP trees.</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE GeneralizedNewtypeDeriving #-}</code></td>
+                <td>Reuses underlying type class instances on zero-cost <code>newtype</code> wrappers.</td>
+                <td>Separating indices, weights, and costs (e.g. <code>newtype Cost = Cost Int</code>) with zero overhead.</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE NoStarIsType #-}</code></td>
+                <td>Replaces <code>*</code> with <code>Type</code> from <code>Data.Kind</code> in GHCi and error messages.</td>
+                <td>Writing modern kind signatures for higher-kinded <code>Fix</code> and <code>Attr</code> functors (<em>Effective Haskell</em>).</td>
+              </tr>
+              <tr>
+                <td><code>{-# LANGUAGE MagicHash #-}</code> &amp; <code>UnboxedTuples</code></td>
+                <td>Exposes GHC's primitive unboxed types (<code>Int#</code>, <code>(# a, b #)</code>) directly in Haskell source.</td>
+                <td>Reading and mirroring GHC Core's zero-allocation worker-wrapper loops.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    /* ============================================================
+       TEXTBOOK STATE & PERSISTENCE (notebookAppApi)
+       ============================================================ */
+    const DEFAULT_STATE = {
+      completedChapters: [],
+      quizAnswers: {}, // key: "ch1-0" -> selectedOptionIndex
+      ch1Mode: 'lazy',
+      ch1Step: 0,
+      ch2Count: 4,
+      ch3StrA: 'HASKELL',
+      ch3StrB: 'PASCAL',
+      ch6Cores: '4',
+      ch6Strat: 'chunk',
+      ch6Wave: 0,
+      ch7Profile: 'leaky'
+    };
+
+    let appState = Object.assign({}, DEFAULT_STATE);
+
+    async function persistState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === 'function') {
+          await window.notebookAppApi.setAppState(appState);
+        }
+      } catch (err) {
+        // Safe fallback if running outside host container
+      }
+    }
+
+    function updateProgressSummary() {
+      const chapEl = document.getElementById('stat-chapters');
+      const quizEl = document.getElementById('stat-quiz');
+      const doneCount = appState.completedChapters.length;
+      if (chapEl) chapEl.textContent = `${doneCount} / 7`;
+
+      let correctCount = 0;
+      for (let ch = 1; ch <= 7; ch++) {
+        const items = QUIZ_DATA[ch] || [];
+        items.forEach(function (q, idx) {
+          const key = `ch${ch}-${idx}`;
+          if (appState.quizAnswers[key] === q.answer) {
+            correctCount++;
+          }
+        });
+      }
+      if (quizEl) quizEl.textContent = `${correctCount} / 21`;
+
+      for (let ch = 1; ch <= 7; ch++) {
+        const isDone = appState.completedChapters.indexOf(ch) !== -1;
+        const chk = document.getElementById(`chk-ch-${ch}`);
+        if (chk) chk.checked = isDone;
+        const badge = document.getElementById(`toc-status-${ch}`);
+        if (badge) badge.textContent = isDone ? `DONE` : ``;
+      }
+    }
+
+    function toggleChapterComplete(chNum, checked) {
+      const idx = appState.completedChapters.indexOf(chNum);
+      if (checked && idx === -1) {
+        appState.completedChapters.push(chNum);
+      } else if (!checked && idx !== -1) {
+        appState.completedChapters.splice(idx, 1);
+      }
+      updateProgressSummary();
+      persistState();
+    }
+
+    function handleResetProgress(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = `Click again to confirm reset`;
+        setTimeout(function () {
+          if (btn.dataset.armed === 'true') {
+            btn.dataset.armed = 'false';
+            btn.textContent = `Reset Progress`;
+          }
+        }, 3500);
+        return;
+      }
+      btn.dataset.armed = 'false';
+      btn.textContent = `Reset Progress`;
+      appState = Object.assign({}, DEFAULT_STATE, { completedChapters: [], quizAnswers: {} });
+      renderAllQuizzes();
+      updateProgressSummary();
+      renderCh1();
+      renderCh2();
+      updateCh3Matrix();
+      renderCh6Wavefront();
+      selectCh7Profile('leaky');
+      persistState();
+    }
+
+    /* ============================================================
+       CHAPTER 1 INTERACTIVE: FOLDL VS FOLDL' STEPPER
+       ============================================================ */
+    const CH1_STEPS = {
+      lazy: [
+        {
+          expr: `foldl (+) 0 [1, 2, 3, 4]`,
+          nodes: [`0`],
+          note: `Initial accumulator is 0; list has not been traversed yet.`
+        },
+        {
+          expr: `foldl (+) (0 + 1) [2, 3, 4]`,
+          nodes: [`(+)`, `0`, `1`],
+          note: `First step builds a deferred thunk (0 + 1) on the heap instead of adding.`
+        },
+        {
+          expr: `foldl (+) ((0 + 1) + 2) [3, 4]`,
+          nodes: [`(+)`, `(0+1)`, `2`],
+          note: `Second step wraps the previous thunk inside another (+). Heap depth grows O(n).`
+        },
+        {
+          expr: `foldl (+) (((0 + 1) + 2) + 3) [4]`,
+          nodes: [`(+)`, `((0+1)+2)`, `3`],
+          note: `Third step keeps chaining unevaluated closures; no addition has happened yet.`
+        },
+        {
+          expr: `foldl (+) ((((0 + 1) + 2) + 3) + 4) []`,
+          nodes: [`(+)`, `(((0+1)+2)+3)`, `4`],
+          note: `End of list reached: now forcing the result triggers a deep O(n) stack cascade to unwind.`
+        },
+        {
+          expr: `((((0 + 1) + 2) + 3) + 4) ⇒ 10`,
+          nodes: [`10`],
+          note: `Final result 10 reduced only after all n thunks were allocated and forced.`
+        }
+      ],
+      strict: [
+        {
+          expr: `foldl' (+) 0 [1, 2, 3, 4]`,
+          nodes: [`0`],
+          note: `Initial strict accumulator is 0 in WHNF.`
+        },
+        {
+          expr: `foldl' (+) 1 [2, 3, 4]   (0+1 forced via seq)`,
+          nodes: [`1`],
+          note: `foldl' forces (0 + 1) immediately to 1 before recursing. Heap holds one Int.`
+        },
+        {
+          expr: `foldl' (+) 3 [3, 4]      (1+2 forced via seq)`,
+          nodes: [`3`],
+          note: `Accumulator is updated directly to 3; no deferred thunk chain exists.`
+        },
+        {
+          expr: `foldl' (+) 6 [4]         (3+3 forced via seq)`,
+          nodes: [`6`],
+          note: `Constant O(1) stack and heap residency throughout traversal.`
+        },
+        {
+          expr: `foldl' (+) 10 []         (6+4 forced via seq)`,
+          nodes: [`10`],
+          note: `Final step evaluates 6 + 4 immediately to 10.`
+        },
+        {
+          expr: `10`,
+          nodes: [`10`],
+          note: `Done in O(1) space—the essential discipline for strict DP state loops.`
+        }
+      ]
+    };
+
+    function setCh1Mode(mode) {
+      appState.ch1Mode = mode;
+      appState.ch1Step = 0;
+      const btnLazy = document.getElementById('ch1-mode-lazy');
+      const btnStrict = document.getElementById('ch1-mode-strict');
+      if (btnLazy) btnLazy.classList.toggle('btn--active', mode === 'lazy');
+      if (btnStrict) btnStrict.classList.toggle('btn--active', mode === 'strict');
+      renderCh1();
+      persistState();
+    }
+
+    function stepCh1(delta) {
+      const steps = CH1_STEPS[appState.ch1Mode];
+      appState.ch1Step = Math.max(0, Math.min(steps.length - 1, appState.ch1Step + delta));
+      renderCh1();
+      persistState();
+    }
+
+    function resetCh1() {
+      appState.ch1Step = 0;
+      renderCh1();
+      persistState();
+    }
+
+    function renderCh1() {
+      const mode = appState.ch1Mode;
+      const steps = CH1_STEPS[mode];
+      const stepIdx = appState.ch1Step;
+      const cur = steps[stepIdx];
+      const label = document.getElementById('ch1-step-label');
+      const caption = document.getElementById('ch1-caption');
+      const stage = document.getElementById('ch1-svg-stage');
+      const prevBtn = document.getElementById('ch1-prev');
+      const nextBtn = document.getElementById('ch1-next');
+
+      if (label) label.textContent = `STEP ${stepIdx} / ${steps.length - 1}`;
+      if (caption) caption.textContent = cur.note;
+      if (prevBtn) prevBtn.disabled = stepIdx === 0;
+      if (nextBtn) nextBtn.disabled = stepIdx === steps.length - 1;
+      if (!stage) return;
+
+      const isLazyChain = mode === 'lazy' && stepIdx > 0 && stepIdx < 5;
+      let visual = ``;
+      if (!isLazyChain) {
+        visual = `
+          <rect x="260" y="68" width="220" height="58" rx="6" fill="var(--positive-container)" stroke="var(--positive)" stroke-width="2"/>
+          <text x="370" y="92" text-anchor="middle" font-family="var(--font-label)" font-size="11" fill="var(--positive)">WHNF VALUE IN ACCUMULATOR</text>
+          <text x="370" y="114" text-anchor="middle" font-family="var(--font-label)" font-size="16" font-weight="600" fill="var(--on-surface)">${cur.nodes[0]}</text>
+        `;
+      } else {
+        const count = stepIdx;
+        let boxes = ``;
+        for (let i = 0; i < count; i++) {
+          const x = 40 + i * 165;
+          boxes += `
+            <rect x="${x}" y="72" width="132" height="52" rx="4" fill="var(--warning-container)" stroke="var(--warning)" stroke-width="1.5"/>
+            <text x="${x + 66}" y="94" text-anchor="middle" font-family="var(--font-label)" font-size="11" font-weight="600" fill="var(--warning)">THUNK #${i + 1}</text>
+            <text x="${x + 66}" y="112" text-anchor="middle" font-family="var(--font-label)" font-size="12" fill="var(--on-surface)">(+ ${i + 1})</text>
+          `;
+          if (i < count - 1) {
+            boxes += `<line x1="${x + 132}" y1="98" x2="${x + 165}" y2="98" stroke="var(--warning)" stroke-width="2"/>`;
+          }
+        }
+        visual = boxes;
+      }
+
+      stage.innerHTML = `
+        <svg viewBox="0 0 740 155" role="img" aria-label="Heap state at step ${stepIdx}">
+          <rect x="10" y="10" width="720" height="40" rx="4" fill="var(--surface-container)" stroke="var(--outline-variant)"/>
+          <text x="24" y="35" font-family="var(--font-label)" font-size="13" font-weight="600" fill="var(--on-surface)">${cur.expr}</text>
+          ${visual}
+        </svg>
+      `;
+    }
+
+    /* ============================================================
+       CHAPTER 2 INTERACTIVE: CIRCULAR STREAM EXPLORER
+       ============================================================ */
+    const FIB_VALS = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55];
+
+    function demandNextFib() {
+      if (appState.ch2Count < FIB_VALS.length) {
+        appState.ch2Count++;
+        renderCh2();
+        persistState();
+      }
+    }
+
+    function resetCh2() {
+      appState.ch2Count = 3;
+      renderCh2();
+      persistState();
+    }
+
+    function renderCh2() {
+      const stage = document.getElementById('ch2-svg-stage');
+      const caption = document.getElementById('ch2-caption');
+      const btn = document.getElementById('ch2-demand-btn');
+      const count = appState.ch2Count;
+      if (btn) btn.disabled = count >= FIB_VALS.length;
+      if (!stage) return;
+
+      let cells = ``;
+      for (let i = 0; i < FIB_VALS.length; i++) {
+        const x = 18 + i * 78;
+        const forced = i < count;
+        const isLast = i === count - 1;
+        const fill = isLast ? `var(--primary-container)` : (forced ? `var(--cell-forced)` : `var(--surface-container-low)`);
+        const stroke = forced ? `var(--secondary)` : `var(--outline-variant)`;
+        const txt = forced ? `${FIB_VALS[i]}` : `thunk`;
+        const txtFill = forced ? `var(--on-surface)` : `var(--on-surface-variant)`;
+        cells += `
+          <rect x="${x}" y="58" width="64" height="54" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${isLast ? 2 : 1.5}"/>
+          <text x="${x + 32}" y="78" text-anchor="middle" font-family="var(--font-label)" font-size="10" fill="var(--on-surface-variant)">fibs[${i}]</text>
+          <text x="${x + 32}" y="100" text-anchor="middle" font-family="var(--font-label)" font-size="13" font-weight="600" fill="${txtFill}">${txt}</text>
+        `;
+        if (i < FIB_VALS.length - 1) {
+          cells += `<line x1="${x + 64}" y1="85" x2="${x + 78}" y2="85" stroke="var(--outline-variant)" stroke-width="1.5"/>`;
+        }
+      }
+
+      const idxA = count - 2;
+      const idxB = count - 1;
+      const xA = 18 + Math.max(0, idxA - 1) * 78 + 32;
+      const xB = 18 + Math.max(1, idxA) * 78 + 32;
+      const xTarget = 18 + idxB * 78 + 32;
+
+      const pointers = count >= 3 ? `
+        <path d="M ${xA} 112 L ${xA} 142 L ${xTarget} 142 L ${xTarget} 116" fill="none" stroke="var(--data-1)" stroke-width="2"/>
+        <path d="M ${xB} 112 L ${xB} 128 L ${xTarget - 8} 128 L ${xTarget - 8} 116" fill="none" stroke="var(--data-2)" stroke-width="2"/>
+        <text x="${xA}" y="158" font-family="var(--font-label)" font-size="10.5" fill="var(--secondary)">fibs[${idxA - 1}] = ${FIB_VALS[idxA - 1]}</text>
+        <text x="${xB + 85}" y="158" font-family="var(--font-label)" font-size="10.5" fill="var(--tertiary)">+ tail fibs[${idxA}] = ${FIB_VALS[idxA]} → ${FIB_VALS[idxB]}</text>
+      ` : ``;
+
+      stage.innerHTML = `
+        <svg viewBox="0 0 810 175" role="img" aria-label="Circular Fibonacci heap graph showing ${count} forced cells">
+          <text x="18" y="34" font-family="var(--font-label)" font-size="12" font-weight="600" fill="var(--secondary)">Shared Cons Cells on Heap (Evaluated: ${count} / ${FIB_VALS.length})</text>
+          ${cells}
+          ${pointers}
+        </svg>
+      `;
+
+      if (caption) {
+        if (count <= 2) {
+          caption.textContent = `Base elements fibs[0]=1 and fibs[1]=1 are ready; remaining cells stay unforced thunks.`;
+        } else {
+          caption.textContent = `Demanding fibs[${count - 1}] reads already-forced fibs[${count - 3}] (${FIB_VALS[count - 3]}) and fibs[${count - 2}] (${FIB_VALS[count - 2]}) in O(1) without recomputing earlier terms.`;
+        }
+      }
+    }
+
+    /* ============================================================
+       CHAPTER 3 INTERACTIVE: LAZY EDIT DISTANCE MATRIX
+       ============================================================ */
+    let ch3MatrixData = null;
+    let ch3Selected = null;
+
+    function setCh3Preset(a, b) {
+      const elA = document.getElementById('ch3-str-a');
+      const elB = document.getElementById('ch3-str-b');
+      if (elA) elA.value = a;
+      if (elB) elB.value = b;
+      updateCh3Matrix();
+    }
+
+    function updateCh3Matrix() {
+      const elA = document.getElementById('ch3-str-a');
+      const elB = document.getElementById('ch3-str-b');
+      const strA = (elA ? elA.value : 'HASKELL').toUpperCase().slice(0, 8);
+      const strB = (elB ? elB.value : 'PASCAL').toUpperCase().slice(0, 8);
+      appState.ch3StrA = strA;
+      appState.ch3StrB = strB;
+
+      const m = strA.length;
+      const n = strB.length;
+      const vals = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      const forced = Array.from({ length: m + 1 }, () => Array(n + 1).fill(false));
+
+      // Compute full table values for inspection, then trace lazy demand from (m, n)
+      for (let i = 0; i <= m; i++) vals[i][0] = i;
+      for (let j = 0; j <= n; j++) vals[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          if (strA[i - 1] === strB[j - 1]) {
+            vals[i][j] = vals[i - 1][j - 1];
+          } else {
+            vals[i][j] = 1 + Math.min(vals[i - 1][j], vals[i][j - 1], vals[i - 1][j - 1]);
+          }
+        }
+      }
+
+      // Trace which cells lazy Data.Array forces starting from table ! (m, n)
+      function traceDemand(i, j) {
+        if (forced[i][j]) return;
+        forced[i][j] = true;
+        if (i === 0 || j === 0) return;
+        if (strA[i - 1] === strB[j - 1]) {
+          traceDemand(i - 1, j - 1);
+        } else {
+          traceDemand(i - 1, j);
+          traceDemand(i, j - 1);
+          traceDemand(i - 1, j - 1);
+        }
+      }
+      traceDemand(m, n);
+
+      ch3MatrixData = { strA, strB, m, n, vals, forced };
+      ch3Selected = { i: m, j: n };
+      renderCh3Matrix();
+      persistState();
+    }
+
+    function selectCh3Cell(i, j) {
+      ch3Selected = { i, j };
+      renderCh3Matrix();
+    }
+
+    function renderCh3Matrix() {
+      const wrap = document.getElementById('ch3-matrix-wrap');
+      const inspector = document.getElementById('ch3-inspector');
+      if (!wrap || !inspector || !ch3MatrixData) return;
+
+      const { strA, strB, m, n, vals, forced } = ch3MatrixData;
+      const sel = ch3Selected || { i: m, j: n };
+
+      // Determine dependency coords of selected cell
+      const deps = [];
+      if (sel.i > 0 && sel.j > 0) {
+        if (strA[sel.i - 1] === strB[sel.j - 1]) {
+          deps.push(`${sel.i - 1},${sel.j - 1}`);
+        } else {
+          deps.push(`${sel.i - 1},${sel.j}`, `${sel.i},${sel.j - 1}`, `${sel.i - 1},${sel.j - 1}`);
+        }
+      }
+
+      let html = `<table class="dp-matrix"><thead><tr><th>i \\ j</th><th>0</th>`;
+      for (let j = 1; j <= n; j++) {
+        html += `<th>${strB[j - 1]} (${j})</th>`;
+      }
+      html += `</tr></thead><tbody>`;
+
+      let forcedCount = 0;
+      const totalCells = (m + 1) * (n + 1);
+
+      for (let i = 0; i <= m; i++) {
+        const rowHead = i === 0 ? `0` : `${strA[i - 1]} (${i})`;
+        html += `<tr><th>${rowHead}</th>`;
+        for (let j = 0; j <= n; j++) {
+          if (forced[i][j]) forcedCount++;
+          const isSel = sel.i === i && sel.j === j;
+          const isDep = deps.indexOf(`${i},${j}`) !== -1;
+          let cls = forced[i][j] ? `dp-cell--forced` : `dp-cell--unforced`;
+          if (isDep) cls = `dp-cell--dep`;
+          if (isSel) cls = `dp-cell--selected`;
+          const display = forced[i][j] ? `${vals[i][j]}` : `·`;
+          html += `<td><button type="button" class="dp-cell-btn ${cls}" onclick="selectCh3Cell(${i}, ${j})" title="Cell (${i},${j})">${display}</button></td>`;
+        }
+        html += `</tr>`;
+      }
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+
+      let ruleText = ``;
+      if (sel.i === 0) {
+        ruleText = `<code>cell 0 ${sel.j} = ${sel.j}</code> (base case)`;
+      } else if (sel.j === 0) {
+        ruleText = `<code>cell ${sel.i} 0 = ${sel.i}</code> (base case)`;
+      } else if (strA[sel.i - 1] === strB[sel.j - 1]) {
+        ruleText = `Characters match (<code>'${strA[sel.i - 1]}' == '${strB[sel.j - 1]}'</code>), so <code>table ! (${sel.i - 1}, ${sel.j - 1})</code> is copied without branching!`;
+      } else {
+        ruleText = `Mismatch (<code>'${strA[sel.i - 1]}' /= '${strB[sel.j - 1]}'</code>): <code>1 + minimum [del, ins, sub]</code> reading (${sel.i - 1},${sel.j}), (${sel.i},${sel.j - 1}), (${sel.i - 1},${sel.j - 1}).`;
+      }
+
+      const statusTag = forced[sel.i][sel.j]
+        ? `<span class="tag tag--blue">FORCED BY DEMAND</span>`
+        : `<span class="tag">UNEVALUATED THUNK</span>`;
+
+      inspector.innerHTML = `
+        <div style="margin-bottom: var(--space-sm);">${statusTag}</div>
+        <p style="margin: 0 0 var(--space-xs) 0;"><strong>Cell (${sel.i}, ${sel.j})</strong> · Value: <code>${vals[sel.i][sel.j]}</code></p>
+        <p style="margin: 0 0 var(--space-sm) 0;">${ruleText}</p>
+        <p style="margin: 0; font-family: var(--font-label); font-size: var(--label-size); color: var(--on-surface-variant);">
+          Forced cells: ${forcedCount} / ${totalCells} (${Math.round((forcedCount / totalCells) * 100)}%)<br>
+          Final edit distance: ${vals[m][n]}
+        </p>
+      `;
+    }
+
+    /* ============================================================
+       CHAPTER 6 INTERACTIVE: PARALLEL WAVEFRONT SIMULATOR
+       ============================================================ */
+    function stepCh6Wave(delta) {
+      appState.ch6Wave = Math.max(0, Math.min(10, appState.ch6Wave + delta));
+      renderCh6Wavefront();
+      persistState();
+    }
+
+    function resetCh6Wave() {
+      appState.ch6Wave = 0;
+      renderCh6Wavefront();
+      persistState();
+    }
+
+    function renderCh6Wavefront() {
+      const gridEl = document.getElementById('ch6-wave-grid');
+      const labelEl = document.getElementById('ch6-wave-label');
+      const metricsEl = document.getElementById('ch6-metrics');
+      const coresEl = document.getElementById('ch6-cores');
+      const stratEl = document.getElementById('ch6-strat');
+
+      const cores = coresEl ? parseInt(coresEl.value, 10) : 4;
+      const strat = stratEl ? stratEl.value : 'chunk';
+      appState.ch6Cores = String(cores);
+      appState.ch6Strat = strat;
+
+      const wave = appState.ch6Wave;
+      let activeCount = 0;
+
+      if (gridEl) {
+        let cellsHtml = ``;
+        let hecCursor = 0;
+        for (let r = 0; r < 6; r++) {
+          for (let c = 0; c < 6; c++) {
+            const d = r + c;
+            let cls = `wave-cell`;
+            let hecLabel = ``;
+            if (d < wave) {
+              cls += ` is-done`;
+              hecLabel = `✓`;
+            } else if (d === wave) {
+              cls += ` is-active`;
+              activeCount++;
+              const assignedHec = strat === 'seq' ? 0 : (hecCursor % cores);
+              hecCursor++;
+              hecLabel = `HEC${assignedHec}`;
+            } else {
+              hecLabel = `(${r},${c})`;
+            }
+            cellsHtml += `<div class="${cls}"><span>d=${d}</span><span>${hecLabel}</span></div>`;
+          }
+        }
+        gridEl.innerHTML = cellsHtml;
+      }
+
+      if (labelEl) {
+        labelEl.textContent = `WAVE k = ${wave} (${activeCount} INDEPENDENT CELLS ON ANTI-DIAGONAL)`;
+      }
+
+      if (metricsEl) {
+        let stratNote = ``;
+        let sparksNote = ``;
+        if (strat === 'seq') {
+          stratNote = `All ${activeCount} cells execute sequentially on HEC 0. Zero spark overhead, but cores 1..${cores - 1} sit idle.`;
+          sparksNote = `0 sparks created`;
+        } else if (strat === 'fine') {
+          stratNote = `Every cell creates its own <code>rpar</code> spark. On a real DP grid, millions of tiny sparks cause spark-pool contention and fizzles.`;
+          sparksNote = `${activeCount} fine-grained sparks`;
+        } else {
+          const chunks = Math.min(cores, activeCount);
+          stratNote = `<code>parListChunk</code> groups the ${activeCount} diagonal cells into ${chunks} coarse chunks across ${cores} HEC(s), minimising spark overhead while preserving full parallelism.`;
+          sparksNote = `${chunks} balanced chunk sparks`;
+        }
+
+        metricsEl.innerHTML = `
+          <p style="margin: 0 0 var(--space-xs) 0;"><strong>Active Runtime:</strong> <code>+RTS -N${cores}</code></p>
+          <p style="margin: 0 0 var(--space-xs) 0;"><strong>Wave Dispatch:</strong> ${sparksNote}</p>
+          <p style="margin: 0;">${stratNote}</p>
+        `;
+      }
+    }
+
+    /* ============================================================
+       CHAPTER 7 INTERACTIVE: GHC CORE INSPECTOR
+       ============================================================ */
+    const CH7_PROFILES = {
+      leaky: {
+        title: `Leaky Boxed Fold (foldl (+) 0 xs)`,
+        badge: `HIGH THUNK RESIDENCY`,
+        code: `<span class="cm">-- Simplified Core: allocates heap thunk closures on every step</span>
+<span class="fn">$wgo</span> <span class="op">=</span> <span class="op">\</span>acc xs <span class="op">-&gt;</span>
+  <span class="kw">case</span> xs <span class="kw">of</span>
+    []     <span class="op">-&gt;</span> acc
+    y : ys <span class="op">-&gt;</span>
+      <span class="kw">let</span> thunk <span class="op">=</span> <span class="op">\</span>_ <span class="op">-&gt;</span> plusInt acc y  <span class="cm">-- Heap allocation!</span>
+      <span class="kw">in</span>  $wgo thunk ys`,
+        notes: `
+          <span class="tag">SPACE LEAK RISK</span>
+          <h4 style="margin: var(--space-sm) 0 var(--space-xs) 0;">Why Core Allocates Here</h4>
+          <p style="margin: 0 0 var(--space-sm) 0;">The <code>let thunk = ...</code> binding allocates a closure in the nursery for every list element. Under <code>+RTS -hy</code>, the heap fills with <code>THUNK</code> objects proportional to input length <em>n</em>.</p>
+          <p style="margin: 0; font-family: var(--font-label); font-size: var(--label-size); color: var(--on-surface-variant);">Fix: Use <code>foldl'</code> or <code>BangPatterns</code> so GHC unboxes <code>acc</code>.</p>
+        `
+      },
+      array: {
+        title: `Boxed Lazy Array (Data.Array)`,
+        badge: `MIXED THUNK + POINTER TABLE`,
+        code: `<span class="cm">-- Simplified Core: each array slot stores a boxed Int thunk</span>
+<span class="fn">cell</span> <span class="op">=</span> <span class="op">\</span>i# j# <span class="op">-&gt;</span>
+  <span class="kw">let</span> sat_s1 <span class="op">=</span> <span class="ty">I#</span> (i# -# <span class="nu">1#</span>)
+      <span class="cm">-- indexArray# reads pointer, enters thunk if unevaluated</span>
+  <span class="kw">in</span>  <span class="kw">case</span> indexArray# table# idx# <span class="kw">of</span>
+        (# v #) <span class="op">-&gt;</span> <span class="kw">case</span> v <span class="kw">of</span> { <span class="ty">I#</span> r# <span class="op">-&gt;</span> ... }`,
+        notes: `
+          <span class="tag tag--blue">DEMAND-DRIVEN MEMO</span>
+          <h4 style="margin: var(--space-sm) 0 var(--space-xs) 0;">Trade-offs in Core</h4>
+          <p style="margin: 0 0 var(--space-sm) 0;"><code>Array</code> allows safe tying-the-knot memoisation and skips unforced cells, but each slot holds a boxed <code>Int</code> pointer rather than a raw word.</p>
+          <p style="margin: 0; font-family: var(--font-label); font-size: var(--label-size); color: var(--on-surface-variant);">Ideal when only a sparse diagonal slice of an m × n table is needed.</p>
+        `
+      },
+      stu: {
+        title: `Strict STUArray + Unboxed Worker (Int#)`,
+        badge: `ZERO-THUNK REGISTER LOOP`,
+        code: `<span class="cm">-- Simplified Core: unboxed Int# registers, writeIntArray#</span>
+<span class="fn">$wloop</span> <span class="op">=</span> <span class="op">\</span>w# s# <span class="op">-&gt;</span>
+  <span class="kw">case</span> readIntArray# arr# (w# -# wt#) s# <span class="kw">of</span>
+    (# s1#, prev# #) <span class="op">-&gt;</span>
+      <span class="kw">case</span> writeIntArray# arr# w# (max# curr# (prev# +# val#)) s1# <span class="kw">of</span>
+        s2# <span class="op">-&gt;</span> $wloop (w# -# <span class="nu">1#</span>) s2#`,
+        notes: `
+          <span class="tag tag--green">OPTIMAL CORE LOOP</span>
+          <h4 style="margin: var(--space-sm) 0 var(--space-xs) 0;">Zero Heap Thunks</h4>
+          <p style="margin: 0 0 var(--space-sm) 0;">GHC's worker/wrapper transformation unpacks every <code>Int</code> into raw <code>Int#</code> registers and mutates a single contiguous <code>MutableByteArray#</code> (<code>ARR_WORDS</code>) in place.</p>
+          <p style="margin: 0; font-family: var(--font-label); font-size: var(--label-size); color: var(--on-surface-variant);">Zero GC pressure inside the inner DP loop.</p>
+        `
+      }
+    };
+
+    function selectCh7Profile(key) {
+      appState.ch7Profile = key;
+      ['leaky', 'array', 'stu'].forEach(function (k) {
+        const btn = document.getElementById(`ch7-tab-${k}`);
+        if (btn) btn.classList.toggle('btn--active', k === key);
+      });
+      const data = CH7_PROFILES[key] || CH7_PROFILES.leaky;
+      const titleEl = document.getElementById('ch7-core-title');
+      const badgeEl = document.getElementById('ch7-core-badge');
+      const codeEl = document.getElementById('ch7-core-code');
+      const notesEl = document.getElementById('ch7-core-notes');
+      if (titleEl) titleEl.textContent = data.title;
+      if (badgeEl) badgeEl.textContent = data.badge;
+      if (codeEl) codeEl.innerHTML = data.code;
+      if (notesEl) notesEl.innerHTML = data.notes;
+      persistState();
+    }
+
+    /* ============================================================
+       END-OF-CHAPTER QUIZZES (ALL 7 CHAPTERS)
+       ============================================================ */
+    const QUIZ_DATA = {
+      1: [
+        {
+          q: `Why does evaluating take 4 [2, 3, 5, 7, undefined] succeed without throwing an error?`,
+          options: [
+            `Haskell automatically catches undefined values inside lists`,
+            `The list constructor (:) is lazy, so the fifth element's thunk is never forced`,
+            `take compiles to a strict array copy that drops trailing elements`,
+            `GHC strips undefined values during type checking`
+          ],
+          answer: 1,
+          exp: `Under call-by-need, take 4 pattern matches only the first four (:) constructors and stops before ever demanding the fifth thunk.`
+        },
+        {
+          q: `What causes the space leak in avg xs = sum xs / fromIntegral (length xs)?`,
+          options: [
+            `Division (/) converts Integers into boxed Floats`,
+            `fromIntegral uses an unboxed loop that blocks garbage collection`,
+            `Sharing retains the entire list xs in memory between sum and length`,
+            `length evaluates elements to Normal Form twice`
+          ],
+          answer: 2,
+          exp: `Because xs is shared by both sum and length, the garbage collector cannot reclaim cons cells produced for sum until length finishes traversing xs.`
+        },
+        {
+          q: `To what depth does pattern matching in a case expression evaluate a value?`,
+          options: [
+            `Weak Head Normal Form (outermost constructor only)`,
+            `Full Normal Form (every nested field)`,
+            `Zero evaluation (it creates a new thunk)`,
+            `Unboxed machine register representation`
+          ],
+          answer: 0,
+          exp: `Pattern matching drives evaluation only to WHNF—the outermost constructor (such as (:) or Just)—leaving inner fields as thunks.`
+        }
+      ],
+      2: [
+        {
+          q: `How does fibs = 1 : 1 : zipWith (+) fibs (tail fibs) achieve O(1) work per step instead of exponential recomputation?`,
+          options: [
+            `zipWith runs automatically on multiple OS threads`,
+            `GHC caches every function call in an internal hash map`,
+            `fibs and tail fibs share pointers to the already-evaluated cons cells on the heap`,
+            `tail rewrites the list destructively in C`
+          ],
+          answer: 2,
+          exp: `Because fibs is a single shared stream binding, once a cons cell is forced, both fibs and tail fibs read its cached value directly from the heap.`
+        },
+        {
+          q: `What problem does Richard Bird's circular programming solve?`,
+          options: [
+            `Avoiding multiple traversals of a recursive structure by feeding future results back lazily`,
+            `Preventing stack overflow in strict languages without tail recursion`,
+            `Converting unboxed arrays into linked lists`,
+            `Running I/O actions out of order`
+          ],
+          answer: 0,
+          exp: `Circular programs tie a lazy knot so an expression can refer to its own final aggregate (like tree minimum) in a single pass.`
+        },
+        {
+          q: `Which three constructors represent a fusion-ready stream step in Pavel Ryzhov's presentation of stream fusion?`,
+          options: [
+            `Push, Pop, Empty`,
+            `Yield, Skip, Done`,
+            `Just, Nothing, Error`,
+            `Fork, Join, Spark`
+          ],
+          answer: 1,
+          exp: `Representing transitions as Yield a s | Skip s | Done lets GHC rewrite rules fuse chained transformations into one tight loop.`
+        }
+      ],
+      3: [
+        {
+          q: `What happens if you replace boxed Data.Array with strict Data.Array.Unboxed (UArray) in a tying-the-knot DP definition?`,
+          options: [
+            `It runs ten times faster with identical results`,
+            `It immediately deadlocks in an infinite loop (<<loop>>) because elements are strict`,
+            `It silently falls back to lazy thunks`,
+            `It converts the array into an STRef`
+          ],
+          answer: 1,
+          exp: `Unboxed arrays require every element to be evaluated upon construction; since cells reference the array itself, strict evaluation loops indefinitely.`
+        },
+        {
+          q: `In lazy Data.Array edit distance, why can matching characters leave many off-diagonal cells unevaluated?`,
+          options: [
+            `When characters match, the recurrence only demands the diagonal cell (i - 1, j - 1)`,
+            `Data.Array deletes unused cells during compilation`,
+            `minimum always skips the middle argument`,
+            `Data.Text strings are evaluated backwards`
+          ],
+          answer: 0,
+          exp: `Because only table ! (m, n) is demanded, matching characters follow the diagonal directly, leaving unrelated subproblem cells as unforced thunks.`
+        },
+        {
+          q: `What makes pure memoisation straightforward to reason about in Haskell?`,
+          options: [
+            `Mutable hash tables are global by default`,
+            `Referential transparency guarantees pure subproblem values never depend on evaluation order`,
+            `GHC disables garbage collection inside arrays`,
+            `All functions in Prelude are strict`
+          ],
+          answer: 1,
+          exp: `Referential transparency means replacing a subproblem call with its computed result never changes program semantics.`
+        }
+      ],
+      4: [
+        {
+          q: `How does runST :: (forall s. ST s a) -> a stop an STRef or STUArray from escaping into pure code?`,
+          options: [
+            `It runs a runtime garbage-collection scan after every write`,
+            `Rank-2 polymorphism keeps the phantom type parameter s scoped strictly inside runST`,
+            `It copies the reference into an IORef`,
+            `It requires the user to close handles manually`
+          ],
+          answer: 1,
+          exp: `Because s is universally quantified inside the argument (forall s.), the return type a cannot mention s—making it a type error to return any STRef s or STUArray s.`
+        },
+        {
+          q: `Why is runSTUArray more efficient than calling freeze at the end of an ST computation?`,
+          options: [
+            `runSTUArray freezes the backing array in place without copying, since the type system guarantees no mutable alias can survive`,
+            `freeze writes the array to disk first`,
+            `runSTUArray converts unboxed integers into boxed thunks`,
+            `freeze only works inside the IO monad`
+          ],
+          answer: 0,
+          exp: `Because the STUArray is unreachable outside runSTUArray, sharing the underlying memory buffer with the returned UArray is completely safe.`
+        },
+        {
+          q: `What pitfall occurs if you store unevaluated expressions into a mutable IORef or boxed STRef in a loop?`,
+          options: [
+            `The compiler refuses to compile without StrictData`,
+            `Writing to a reference is non-strict, so you accumulate a growing chain of thunks`,
+            `Mutable references automatically spark parallel threads`,
+            `It raises a division-by-zero exception`
+          ],
+          answer: 1,
+          exp: `As Effective Haskell warns for writeIORef, writing into a boxed reference does not force evaluation; use strict modification or unboxed STUArray.`
+        }
+      ],
+      5: [
+        {
+          q: `What does a hylomorphism (hylo alg coalg) accomplish under lazy evaluation?`,
+          options: [
+            `It forks one thread per node of the tree`,
+            `It composes an unfold followed by a fold while deforesting the intermediate Fix structure`,
+            `It converts an immutable array into a mutable STUArray`,
+            `It enforces refinement predicates at runtime`
+          ],
+          answer: 1,
+          exp: `A hylomorphism unfolds subproblems and immediately folds their results, so intermediate nodes are consumed on demand and deforested.`
+        },
+        {
+          q: `Which recursion scheme pairs every node with an Attr f a (Cofree) history of all earlier solved layers—directly modelling dynamic programming?`,
+          options: [
+            `Anamorphism`,
+            `Catamorphism`,
+            `Histomorphism (and Dynamorphism when fused with an unfold)`,
+            `Paramorphism`
+          ],
+          answer: 2,
+          exp: `Histomorphisms pass Attr f a carrying prior subproblem values, and dynamorphisms (dyna) compose a histomorphism with a coalgebraic unfold.`
+        },
+        {
+          q: `What role does newtype Fix f = Fix { unFix :: f (Fix f) } play in Origami Programming?`,
+          options: [
+            `It fixes a space leak in foldl`,
+            `It ties the recursive knot at the type level for any shape functor f`,
+            `It converts lists into unboxed vectors`,
+            `It sparks parallel evaluation across HECs`
+          ],
+          answer: 1,
+          exp: `Fix f turns any non-recursive base functor f into a recursive algebraic data type so generic schemes like cata and histo apply uniformly.`
+        }
+      ],
+      6: [
+        {
+          q: `Why should parallel Haskell code prefer pseq over seq when ordering evaluations across multiple cores?`,
+          options: [
+            `seq is deprecated in GHC`,
+            `pseq guarantees its left argument is evaluated to WHNF before its right, whereas seq allows the compiler to reorder`,
+            `pseq forces Normal Form automatically without NFData`,
+            `seq only works inside IO`
+          ],
+          answer: 1,
+          exp: `In multi-core execution, GHC guarantees left-then-right ordering for pseq, preventing sparks from being evaluated sequentially by mistake.`
+        },
+        {
+          q: `Why does parVectorChunk use rseq instead of rpar inside parListChunk?`,
+          options: [
+            `rpar is incompatible with vectors`,
+            `parListChunk already sparks chunks in parallel; using rpar inside would needlessly "spark a spark"`,
+            `rseq deletes thunks from the heap`,
+            `rpar requires the STM monad`
+          ],
+          answer: 1,
+          exp: `As Haskell Bookcamp explains, parListChunk handles parallel spark creation at the chunk level, so each chunk only needs sequential forcing.`
+        },
+        {
+          q: `Which GHC compilation and runtime flags enable multi-core spark stealing across 4 HECs?`,
+          options: [
+            `ghc -O0 Main.hs and ./Main +RTS -hc`,
+            `ghc -O2 -threaded -rtsopts Main.hs and ./Main +RTS -N4`,
+            `ghc -prof Main.hs and ./Main +RTS -p`,
+            `ghc -ddump-simpl Main.hs`
+          ],
+          answer: 1,
+          exp: `-threaded links the multi-core runtime and -rtsopts permits +RTS -N4 to spawn 4 Haskell Execution Contexts.`
+        }
+      ],
+      7: [
+        {
+          q: `Why can a naive benchmark like printing (length [5^5^5, 6^6^6]) mislead you about computation cost?`,
+          options: [
+            `length only forces the list spine (WHNF constructors) and never evaluates the elements`,
+            `length runs in parallel across all cores`,
+            `Exponentiation is computed at compile time for lists`,
+            `GHC caches all Integer values globally`
+          ],
+          answer: 0,
+          exp: `length inspects only the (:) spine, leaving 5^5^5 and 6^6^6 completely unevaluated; proper benchmarks force Normal Form with nf.`
+        },
+        {
+          q: `What do unboxed types like Int# and WriteIntArray# in GHC Core (-ddump-simpl) indicate about your DP loop?`,
+          options: [
+            `The loop is leaking memory through boxed closures`,
+            `GHC's worker/wrapper optimisation unpacked values into raw registers with no thunk allocation`,
+            `The program failed strictness analysis`,
+            `The code cannot be compiled with -O2`
+          ],
+          answer: 1,
+          exp: `Unboxed primitive operations (Int#, MutableByteArray#) show that GHC eliminated heap boxing and thunk indirections in the inner loop.`
+        },
+        {
+          q: `Which RTS flag produces a heap profile categorised by closure type (so you can spot excessive THUNK residency)?`,
+          options: [
+            `+RTS -N2`,
+            `+RTS -hy`,
+            `+RTS -V0`,
+            `+RTS -K1M`
+          ],
+          answer: 1,
+          exp: `Running a -prof compiled executable with +RTS -hy breaks down live heap memory by closure type, exposing THUNK accumulation.`
+        }
+      ]
+    };
+
+    function renderAllQuizzes() {
+      for (let ch = 1; ch <= 7; ch++) {
+        renderQuiz(ch);
+      }
+    }
+
+    function renderQuiz(ch) {
+      const container = document.getElementById(`quiz-ch${ch}`);
+      if (!container) return;
+      const items = QUIZ_DATA[ch] || [];
+
+      let score = 0;
+      let answered = 0;
+      items.forEach(function (q, idx) {
+        const key = `ch${ch}-${idx}`;
+        if (typeof appState.quizAnswers[key] === 'number') {
+          answered++;
+          if (appState.quizAnswers[key] === q.answer) score++;
+        }
+      });
+
+      let html = `
+        <div class="quiz-header">
+          <h3 class="quiz-title">Chapter 0${ch} Comprehension Check</h3>
+          <div class="btn-row">
+            <span class="dossier-meta" id="quiz-score-ch${ch}">SCORE: ${score} / ${items.length} (${answered} ANSWERED)</span>
+            <button type="button" class="btn btn--secondary btn--sm" onclick="revealChapterAnswers(${ch})">Reveal All Answers</button>
+          </div>
+        </div>
+      `;
+
+      const letters = ['A', 'B', 'C', 'D'];
+      items.forEach(function (q, idx) {
+        const key = `ch${ch}-${idx}`;
+        const chosen = appState.quizAnswers[key];
+        const hasAnswered = typeof chosen === 'number';
+        const isCorrect = chosen === q.answer;
+
+        html += `<div class="quiz-item">
+          <p class="quiz-q">${idx + 1}. ${q.q}</p>
+          <div class="quiz-options">`;
+
+        q.options.forEach(function (optText, optIdx) {
+          let cls = `quiz-opt`;
+          if (hasAnswered) {
+            if (optIdx === q.answer) cls += ` is-correct`;
+            else if (optIdx === chosen) cls += ` is-wrong`;
+          }
+          html += `<button type="button" class="${cls}" onclick="answerQuiz(${ch}, ${idx}, ${optIdx})">
+            <span class="quiz-opt-key">${letters[optIdx]}</span>
+            <span>${optText}</span>
+          </button>`;
+        });
+
+        const fbCls = hasAnswered
+          ? `quiz-feedback is-visible ${isCorrect ? 'is-correct' : 'is-wrong'}`
+          : `quiz-feedback`;
+        const fbPrefix = isCorrect ? `Correct. ` : `Not quite. `;
+        html += `</div>
+          <div class="${fbCls}" id="fb-${key}">
+            <strong>${hasAnswered ? fbPrefix : ''}</strong>${q.exp}
+          </div>
+        </div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function answerQuiz(ch, qIdx, optIdx) {
+      const key = `ch${ch}-${qIdx}`;
+      appState.quizAnswers[key] = optIdx;
+      renderQuiz(ch);
+      updateProgressSummary();
+      persistState();
+    }
+
+    function revealChapterAnswers(ch) {
+      const items = QUIZ_DATA[ch] || [];
+      items.forEach(function (q, idx) {
+        const key = `ch${ch}-${idx}`;
+        if (typeof appState.quizAnswers[key] !== 'number') {
+          appState.quizAnswers[key] = q.answer;
+        }
+      });
+      renderQuiz(ch);
+      updateProgressSummary();
+      persistState();
+    }
+
+    /* ============================================================
+       APPENDIX A1: SEARCHABLE GLOSSARY (24 TERMS)
+       ============================================================ */
+    const GLOSSARY_TERMS = [
+      { term: `Thunk`, cat: `Evaluation`, def: `An unevaluated heap closure representing a deferred computation until forced by demand.`, src: `Ch 01 · Effective Haskell, Real World Haskell` },
+      { term: `WHNF (Weak Head Normal Form)`, cat: `Evaluation`, def: `An expression evaluated only up to its outermost data constructor or lambda; inner fields remain thunks.`, src: `Ch 01 · Haskell Bookcamp` },
+      { term: `Normal Form (NF)`, cat: `Evaluation`, def: `An expression completely evaluated at every nested level with no remaining thunks, forced via NFData / rnf.`, src: `Ch 01 · Haskell Bookcamp, Financial Data Modeling` },
+      { term: `Referential Transparency`, cat: `Evaluation`, def: `The property that any pure expression can always be replaced by its value without changing program behaviour.`, src: `Ch 01 · Effective Haskell` },
+      { term: `Sharing`, cat: `Evaluation`, def: `When multiple references point to the same thunk, forcing it once overwrites the thunk so all readers share the result.`, src: `Ch 01 · Haskell Bookcamp, Financial Data Modeling` },
+      { term: `Space Leak`, cat: `Evaluation`, def: `Unintended memory retention caused by large chains of unforced thunks or shared references keeping huge structures alive.`, src: `Ch 01, Ch 07 · Haskell Bookcamp` },
+      { term: `Stream`, cat: `Evaluation`, def: `A potentially infinite lazy sequence generated co-recursively on demand, decoupling producer from consumer.`, src: `Ch 02 · Effective Haskell, Lists (Waldermann)` },
+      { term: `Circular Programming`, cat: `Evaluation`, def: `Defining a data structure or stream in terms of itself so multiple logical passes collapse into a single shared traversal.`, src: `Ch 02 · Hudak & Fasel, Richard Bird (1984)` },
+      { term: `Stream Fusion`, cat: `Core`, def: `Representing traversals with Yield / Skip / Done steps and GHC rewrite rules so chained operations compile into one tight loop.`, src: `Ch 02, Ch 07 · Financial Data Modeling` },
+      { term: `Tying the Knot`, cat: `State`, def: `Constructing a self-referential lazy array or graph whose entries index back into the structure being defined.`, src: `Ch 03 · Haskell Design Patterns, Real World Haskell` },
+      { term: `Single-Threaded State`, cat: `State`, def: `Guaranteeing at most one live pointer to a state object at any step, making in-place array updates sound in pure languages.`, src: `Ch 04 · Wadler, Peyton Jones` },
+      { term: `ST Monad (State Thread)`, cat: `State`, def: `A monad enabling local mutable references (STRef) and unboxed arrays (STUArray) from which pure results escape via runST.`, src: `Ch 04 · Real World Haskell, Algebra-Driven Design` },
+      { term: `Phantom Type Parameter (s)`, cat: `State`, def: `A type variable with no runtime representation that locks an STRef or STUArray to a specific ST s context.`, src: `Ch 04 · Thinking With Types` },
+      { term: `Rank-2 Polymorphism`, cat: `State`, def: `Universal quantification inside a function argument (forall s. ST s a) preventing mutable state handles from leaking outside runST.`, src: `Ch 04 · Thinking With Types` },
+      { term: `Origami Programming`, cat: `Origami`, def: `Structuring computations around datatype-generic recursion operators (map, fold, unfold) tied to data shape.`, src: `Ch 05 · Jeremy Gibbons, Haskell Design Patterns` },
+      { term: `Catamorphism (cata)`, cat: `Origami`, def: `A generalised bottom-up fold consuming a Fix f structure using an algebra f a -> a.`, src: `Ch 05 · Origami Programming` },
+      { term: `Anamorphism (ana)`, cat: `Origami`, def: `A generalised top-down unfold generating a Fix f structure from a seed via a coalgebra a -> f a.`, src: `Ch 05 · Origami Programming` },
+      { term: `Hylomorphism (hylo)`, cat: `Origami`, def: `Composition of an unfold and a fold (cata . ana) whose intermediate Fix f tree is deforested under laziness.`, src: `Ch 05 · Origami Programming` },
+      { term: `Histomorphism (histo)`, cat: `Origami`, def: `A fold providing each step with a Cofree (Attr f a) tree of all previously computed sub-results.`, src: `Ch 05 · Gibbons, Kabanov & Vene` },
+      { term: `Dynamorphism (dyna)`, cat: `Origami`, def: `A histomorphism fused with an anamorphism—expressing general top-down/bottom-up DP without intermediate trees.`, src: `Ch 05 · Kabanov & Vene` },
+      { term: `Spark`, cat: `Parallelism`, def: `A lightweight pointer to a thunk queued for potential parallel evaluation on another CPU core.`, src: `Ch 06 · Haskell Bookcamp` },
+      { term: `HEC (Haskell Execution Context)`, cat: `Parallelism`, def: `A GHC runtime worker roughly corresponding to an OS thread that steals and evaluates sparks.`, src: `Ch 06 · Haskell Bookcamp` },
+      { term: `Evaluation Strategy`, cat: `Parallelism`, def: `A function a -> Eval a separating parallel execution control (r0, rseq, rpar, rdeepseq) from algorithm logic.`, src: `Ch 06 · Real World Haskell` },
+      { term: `Refinement Type`, cat: `Core`, def: `A base type qualified with logical predicates verified statically via SMT (LiquidHaskell) or smart constructors (Refined).`, src: `Ch 07 · LiquidHaskell Tutorial, Refined` }
+    ];
+
+    function filterGlossary() {
+      const searchEl = document.getElementById('glossary-search');
+      const catEl = document.getElementById('glossary-cat');
+      const grid = document.getElementById('glossary-grid');
+      if (!grid) return;
+
+      const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+      const cat = catEl ? catEl.value : 'all';
+
+      const filtered = GLOSSARY_TERMS.filter(function (item) {
+        const matchCat = cat === 'all' || item.cat === cat;
+        const matchQ = !q || item.term.toLowerCase().indexOf(q) !== -1 || item.def.toLowerCase().indexOf(q) !== -1;
+        return matchCat && matchQ;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="glossary-card" style="grid-column: 1 / -1;">
+          <h3 class="glossary-term">No matching glossary terms</h3>
+          <p class="glossary-def">No entries match "${q}". Clear the search box or switch category to "All Categories" to view all 24 terms.</p>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(function (item) {
+        return `<article class="glossary-card">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-xs);">
+            <h3 class="glossary-term">${item.term}</h3>
+            <span class="tag">${item.cat}</span>
+          </div>
+          <p class="glossary-def">${item.def}</p>
+          <div class="glossary-src">${item.src}</div>
+        </article>`;
+      }).join('');
+    }
+
+    /* ============================================================
+       TOC ACTIVE SECTION OBSERVER
+       ============================================================ */
+    function initTocObserver() {
+      if (typeof IntersectionObserver !== 'function') return;
+      const sections = document.querySelectorAll('.chapter-section');
+      const links = document.querySelectorAll('.toc-link');
+      const obs = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            const id = entry.target.id;
+            links.forEach(function (lnk) {
+              lnk.classList.toggle('is-active', lnk.getAttribute('href') === `#${id}`);
+            });
+          }
+        });
+      }, { rootMargin: '-15% 0px -70% 0px' });
+
+      sections.forEach(function (sec) {
+        obs.observe(sec);
+      });
+    }
+
+    /* ============================================================
+       STARTUP INITIALISATION
+       ============================================================ */
+    async function initApp() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === 'object') {
+            appState = Object.assign({}, DEFAULT_STATE, saved);
+            if (!Array.isArray(appState.completedChapters)) appState.completedChapters = [];
+            if (!appState.quizAnswers || typeof appState.quizAnswers !== 'object') appState.quizAnswers = {};
+          }
+        }
+      } catch (err) {
+        // Proceed with defaults
+      }
+
+      // Restore UI controls from state
+      const btnLazy = document.getElementById('ch1-mode-lazy');
+      const btnStrict = document.getElementById('ch1-mode-strict');
+      if (btnLazy) btnLazy.classList.toggle('btn--active', appState.ch1Mode === 'lazy');
+      if (btnStrict) btnStrict.classList.toggle('btn--active', appState.ch1Mode === 'strict');
+
+      const strAEl = document.getElementById('ch3-str-a');
+      const strBEl = document.getElementById('ch3-str-b');
+      if (strAEl && appState.ch3StrA) strAEl.value = appState.ch3StrA;
+      if (strBEl && appState.ch3StrB) strBEl.value = appState.ch3StrB;
+
+      const coresEl = document.getElementById('ch6-cores');
+      const stratEl = document.getElementById('ch6-strat');
+      if (coresEl && appState.ch6Cores) coresEl.value = appState.ch6Cores;
+      if (stratEl && appState.ch6Strat) stratEl.value = appState.ch6Strat;
+
+      renderAllQuizzes();
+      updateProgressSummary();
+      renderCh1();
+      renderCh2();
+      updateCh3Matrix();
+      renderCh6Wavefront();
+      selectCh7Profile(appState.ch7Profile || 'leaky');
+      filterGlossary();
+      initTocObserver();
+
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+          window.notebookAppApi.notifyAppReady();
+        }
+      } catch (err) {
+        // Ignore if running standalone
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>

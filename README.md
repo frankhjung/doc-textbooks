@@ -1,0 +1,103 @@
+# Textbook Static Site
+
+A static site builder that flattens self-contained HTML textbooks and resized
+JPEG cover thumbnails into `public/` and generates a searchable catalogue index
+for GitHub Pages.
+
+## Quick Start
+
+### Prerequisites
+
+- Python 3.14 or later
+- `uv` for locked dependency management (`pyright`, `ruff`, `pytest`, and
+  `hypothesis` are installed into `.venv/` via `make sync`)
+- GNU Make and Bash 4.4 or later
+- Shell linters for `make check`: `shellcheck` and `shfmt` (`3.14.1`)
+
+On Debian or Ubuntu, install the shell linters via package manager or Go:
+
+```bash
+sudo apt-get install --yes shellcheck shfmt
+```
+
+### Setup and Local Preview
+
+Sync dependencies, run all quality gates, build `public/`, and serve the
+flattened output locally:
+
+```bash
+make sync
+make check
+make test
+make build
+uv run python -m http.server --directory public 8000
+```
+
+To test empty-library rendering without textbooks present, pass `--allow-empty`
+directly to the build script:
+
+```bash
+./build.sh --allow-empty
+```
+
+### Make Targets
+
+| Target   | Purpose                                                 |
+| -------- | ------------------------------------------------------- |
+| `help`   | Show available Make targets (default goal)              |
+| `sync`   | Sync locked Python dependencies into `.venv/`           |
+| `format` | Format Python and shell sources (`ruff`, `shfmt`)       |
+| `check`  | Run `ruff`, `pyright`, `shellcheck`, and `shfmt` checks |
+| `lint`   | Alias for `check`                                       |
+| `test`   | Run `pytest` unit and Hypothesis property tests         |
+| `build`  | Build the flattened static site into `public/`          |
+| `clean`  | Remove generated `public/` output and tool caches       |
+
+## Build and Deployment Workflow
+
+Local builds and the GitHub Actions pipeline follow the same deterministic
+stages, using `build.sh` for atomic temporary staging and
+`scripts/build_site.py` for discovery, invariant checks, thumbnail resizing,
+flattening, and Jinja2 index rendering.
+
+```mermaid
+flowchart TD
+  src["Source Directories (HTML, JPEG, CSS, Template)"]
+  sync["make sync (uv sync --locked)"]
+  check["make check (ruff, pyright, shellcheck, shfmt)"]
+  test["make test (pytest + Hypothesis)"]
+  build["make build (./build.sh staging)"]
+  py["build_site.py (validate, resize, flatten, render)"]
+  pub["public/ (HTML, 320px JPEGs, index, CSS)"]
+  pr{"GitHub Event"}
+  prDone["PR Verification Complete"]
+  upload["Upload Pages Artefact (public/)"]
+  deploy["Deploy to GitHub Pages (main / dispatch)"]
+
+  src --> build
+  sync --> check --> test --> build --> py --> pub --> pr
+  pr -- "pull_request" --> prDone
+  pr -- "push to main / workflow_dispatch" --> upload --> deploy
+```
+
+## Adding a Textbook
+
+1. Create a new Textbook Directory at the repository root using a lowercase
+   slug (for example, `my-textbook/`).
+2. Place your self-contained `*.html` Textbook Edition and an optional
+   `.jpeg`/`.jpg` Textbook Thumbnail directly inside that directory. Ensure no
+   HTML or JPEG filename collides case-insensitively with another book's files
+   or matches `index.html` or `public.css`; sibling `.pdf` and `.epub` files
+   are ignored by the site builder.
+3. Run `make check`, `make test`, and `make build`, then preview `public/`
+   before committing.
+
+## Project Documentation
+
+- [Domain Glossary](GLOSSARY.md) — canonical domain definitions
+  (`Textbook Directory`, `Textbook Edition`, `Textbook Thumbnail`,
+  `Flattened Output`, `Index Entry`, `Reserved Filename`, and
+  `Empty-Library Guard`).
+- [REQ-001: Initial GitHub Pages Textbook Site](docs/REQ-001-initial-site.md) —
+  accepted site architecture, thumbnail rules, CI/CD pipeline, and build
+  hygiene.

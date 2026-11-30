@@ -1,0 +1,43 @@
+# Glossary
+
+## Empty-Library Guard
+
+A validation rule that rejects site generation when zero Textbook Editions
+are discovered, preventing an accidental empty deploy from overwriting the
+published site.
+
+## Flattened Output
+
+The generated static site directory served by GitHub Pages, containing only
+copied Textbook Editions, companion Textbook Thumbnails, the generated index
+page, and the site stylesheet at a single top-level path.
+
+## Index Entry
+
+A searchable catalogue record on the generated index page consisting of a
+Textbook Edition's visible title, relative link target, optional Textbook
+Thumbnail link, and normalised search text.
+
+## Reserved Filename
+
+A site-level filename in the Flattened Output (`index.html` or `public.css`)
+that a Textbook Edition or Textbook Thumbnail must never use.
+
+## Textbook Directory
+
+An immediate, non-hidden, non-infrastructure directory at the repository root
+that holds source artefacts for a single textbook.
+
+_Avoid_: source folder, book root
+
+## Textbook Edition
+
+A self-contained HTML textbook file located directly inside a Textbook
+Directory and published into the Flattened Output. Sibling binary book formats
+such as PDF and EPUB are not Textbook Editions.
+
+## Textbook Thumbnail
+
+An optional `.jpeg` or `.jpg` cover image located directly inside a Textbook
+Directory alongside a Textbook Edition, published into the Flattened Output and
+rendered on its Index Entry card.
