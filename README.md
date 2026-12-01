@@ -11,14 +11,7 @@ for GitHub Pages.
 - Python 3.14 or later
 - `uv` for locked dependency management (`pyright`, `ruff`, `pytest`, and
   `hypothesis` are installed into `.venv/` via `make sync`)
-- GNU Make and Bash 4.4 or later
-- Shell linters for `make check`: `shellcheck` and `shfmt` (`3.14.1`)
-
-On Debian or Ubuntu, install the shell linters via package manager or Go:
-
-```bash
-sudo apt-get install --yes shellcheck shfmt
-```
+- GNU Make
 
 ### Setup and Local Preview
 
@@ -34,50 +27,50 @@ uv run python -m http.server --directory public 8000
 ```
 
 To test empty-library rendering without textbooks present, pass `--allow-empty`
-directly to the build script:
+directly to the site builder:
 
 ```bash
-./build.sh --allow-empty
+uv run --frozen python scripts/build_site.py --allow-empty
 ```
 
 ### Make Targets
 
-| Target   | Purpose                                                 |
-| -------- | ------------------------------------------------------- |
-| `help`   | Show available Make targets (default goal)              |
-| `sync`   | Sync locked Python dependencies into `.venv/`           |
-| `format` | Format Python and shell sources (`ruff`, `shfmt`)       |
-| `check`  | Run `ruff`, `pyright`, `shellcheck`, and `shfmt` checks |
-| `lint`   | Alias for `check`                                       |
-| `test`   | Run `pytest` unit and Hypothesis property tests         |
-| `build`  | Build the flattened static site into `public/`          |
-| `clean`  | Remove generated `public/` output and tool caches       |
+| Target   | Purpose                                         |
+| -------- | ----------------------------------------------- |
+| `help`   | Show available Make targets (default goal)      |
+| `sync`   | Sync locked Python dependencies into `.venv/`   |
+| `format` | Format Python sources (`ruff`)                  |
+| `check`  | Run `ruff` and `pyright` checks                 |
+| `lint`   | Alias for `check`                               |
+| `test`   | Run `pytest` unit and Hypothesis property tests |
+| `build`  | Build the flattened static site into `public/`  |
+| `clean`  | Remove generated site output and tool caches    |
 
 ## Build and Deployment Workflow
 
 Local builds and the GitHub Actions pipeline follow the same deterministic
-stages, using `build.sh` for atomic temporary staging and
-`scripts/build_site.py` for discovery, invariant checks, thumbnail resizing,
-flattening, and stdlib HTML index rendering.
+stages, using `scripts/build_site.py` for discovery, invariant checks,
+thumbnail resizing, atomic temporary staging, flattening, and stdlib HTML
+index rendering.
 
 ```mermaid
 flowchart TD
-  src["Source Directories (HTML, JPEG, CSS)"]
-  sync["make sync (uv sync --locked)"]
-  check["make check (ruff, pyright, shellcheck, shfmt)"]
-  test["make test (pytest + Hypothesis)"]
-  build["make build (./build.sh staging)"]
-  py["build_site.py (validate, resize, flatten, render)"]
-  pub["public/ (HTML, 320px JPEGs, index, CSS)"]
-  pr{"GitHub Event"}
-  prDone["PR Verification Complete"]
-  upload["Upload Pages Artefact (public/)"]
-  deploy["Deploy to GitHub Pages (main / dispatch)"]
+    src["Source Directories (HTML, JPEG, CSS)"]
+    sync["make sync (uv sync --locked)"]
+    check["make check (ruff, pyright)"]
+    test["make test (pytest + Hypothesis)"]
+    build["make build (scripts/build_site.py)"]
+    py["Atomic Staging (validate, resize, flatten, render)"]
+    pub["public/ (HTML, 320px JPEGs, index, CSS)"]
+    pr{"GitHub Event"}
+    prDone["PR Verification Complete"]
+    upload["Upload Pages Artefact (public/)"]
+    deploy["Deploy to GitHub Pages (main / dispatch)"]
 
-  src --> build
-  sync --> check --> test --> build --> py --> pub --> pr
-  pr -- "pull_request" --> prDone
-  pr -- "push to main / workflow_dispatch" --> upload --> deploy
+    src --> build
+    sync --> check --> test --> build --> py --> pub --> pr
+    pr -- "pull_request" --> prDone
+    pr -- "push to main / workflow_dispatch" --> upload --> deploy
 ```
 
 ## Adding a Textbook
@@ -105,6 +98,9 @@ flowchart TD
   refactoring consolidating the site builder around `TextbookEdition`.
 - [REQ-003: Stdlib HTML Index Rendering][req-003] — accepted replacement of
   `Jinja2` and `templates/` with pure Python 3.14 `t`-string HTML rendering.
+- [REQ-004: Python-Only Atomic Site Builder][req-004] — accepted consolidation of
+  `build.sh` atomic staging and path defaults into `scripts/build_site.py`.
 
 [req-002]: docs/REQ-002-data-oriented-pipeline.md
 [req-003]: docs/REQ-003-stdlib-html-rendering.md
+[req-004]: docs/REQ-004-python-atomic-builder.md

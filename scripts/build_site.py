@@ -6,6 +6,7 @@ import html
 import re
 import shutil
 import sys
+import tempfile
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ RESERVED_FILENAMES: frozenset[str] = frozenset({"index.html", "public.css"})
 JPEG_SUFFIXES: frozenset[str] = frozenset({".jpeg", ".jpg"})
 THUMBNAIL_MAX_WIDTH: int = 320
 THUMBNAIL_QUALITY: int = 82
+DEFAULT_ROOT_DIR: Path = Path(__file__).resolve().parent.parent
 DEFAULT_SITE_TITLE: str = "Textbook Index"
 DEFAULT_CSS_HREF: str = "public.css"
 DEFAULT_EMPTY_MESSAGE: str = "No HTML textbooks were found."
@@ -447,28 +449,68 @@ def _write_thumbnail(
         image.save(dest_path, format="JPEG", quality=quality, optimize=True)
 
 
-def _write_site(editions: Sequence[TextbookEdition], config: BuildConfig) -> None:
+def _write_site(
+    editions: Sequence[TextbookEdition],
+    config: BuildConfig,
+    output_dir: Path,
+) -> None:
     """Materialise flattened HTML, JPEG thumbnails, CSS, and index page."""
-    config.output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
     copied_thumbnails: set[Path] = set()
     for edition in editions:
-        shutil.copy2(edition.html_path, config.output_dir / edition.html_path.name)
+        shutil.copy2(edition.html_path, output_dir / edition.html_path.name)
         if (
             edition.thumbnail_path is not None
             and edition.thumbnail_path not in copied_thumbnails
         ):
             _write_thumbnail(
                 edition.thumbnail_path,
-                config.output_dir / edition.thumbnail_path.name,
+                output_dir / edition.thumbnail_path.name,
             )
             copied_thumbnails.add(edition.thumbnail_path)
-    shutil.copy2(config.style_path, config.output_dir / "public.css")
+    shutil.copy2(config.style_path, output_dir / "public.css")
     index_html = render_index_html(
         editions,
         site_title=config.site_title,
         css_href=config.css_href,
     )
-    (config.output_dir / "index.html").write_text(index_html, encoding="utf-8")
+    (output_dir / "index.html").write_text(index_html, encoding="utf-8")
+
+
+def publish_site(
+    editions: Sequence[TextbookEdition],
+    config: BuildConfig,
+) -> None:
+    """Stage site output in a temporary directory and replace output atomically."""
+    if config.output_dir.resolve() == config.root_dir.resolve():
+        raise ValueError(
+            f"output directory must differ from root directory: {config.output_dir}"
+        )
+
+    config.output_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        dir=config.output_dir.parent,
+        prefix=".public-stage.",
+    ) as stage_root:
+        stage_path = Path(stage_root)
+        staged_output = stage_path / (config.output_dir.name or "public")
+        _write_site(editions, config, staged_output)
+
+        backup_dir = stage_path / "previous"
+        had_existing = config.output_dir.exists() or config.output_dir.is_symlink()
+        if had_existing:
+            config.output_dir.rename(backup_dir)
+        try:
+            staged_output.rename(config.output_dir)
+        except OSError:
+            if (
+                had_existing
+                and backup_dir.exists()
+                and not config.output_dir.exists()
+                and not config.output_dir.is_symlink()
+            ):
+                backup_dir.rename(config.output_dir)
+            raise
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> BuildConfig:
@@ -476,20 +518,32 @@ def _parse_args(argv: Sequence[str] | None = None) -> BuildConfig:
     parser = argparse.ArgumentParser(
         description="Flatten HTML textbooks and generate a searchable index page."
     )
-    parser.add_argument("--root-dir", required=True, type=Path)
-    parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--style", required=True, type=Path)
+    parser.add_argument("--root-dir", default=DEFAULT_ROOT_DIR, type=Path)
+    parser.add_argument("--output-dir", default=None, type=Path)
+    parser.add_argument("--style", default=None, type=Path)
     parser.add_argument("--css-href", default=DEFAULT_CSS_HREF)
     parser.add_argument("--site-title", default=DEFAULT_SITE_TITLE)
     parser.add_argument("--allow-empty", action="store_true")
     namespace = parser.parse_args(argv)
+    root_dir: Path = namespace.root_dir
+    output_dir: Path = (
+        namespace.output_dir
+        if namespace.output_dir is not None
+        else root_dir / "public"
+    )
+    style_path: Path = (
+        namespace.style if namespace.style is not None else root_dir / "public.css"
+    )
+    css_href: str = namespace.css_href
+    site_title: str = namespace.site_title
+    allow_empty: bool = namespace.allow_empty
     return BuildConfig(
-        root_dir=namespace.root_dir,
-        output_dir=namespace.output_dir,
-        style_path=namespace.style,
-        css_href=namespace.css_href,
-        site_title=namespace.site_title,
-        allow_empty=namespace.allow_empty,
+        root_dir=root_dir,
+        output_dir=output_dir,
+        style_path=style_path,
+        css_href=css_href,
+        site_title=site_title,
+        allow_empty=allow_empty,
     )
 
 
@@ -502,9 +556,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             config.style_path.is_file(),
             f"stylesheet file does not exist: {config.style_path}",
         ),
+        (
+            config.output_dir.resolve() != config.root_dir.resolve(),
+            f"output directory must differ from root directory: {config.output_dir}",
+        ),
     )
-    for exists, message in required_paths:
-        if not exists:
+    for valid, message in required_paths:
+        if not valid:
             print(f"Error: {message}", file=sys.stderr)
             return 1
 
@@ -522,7 +580,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(_format_validation_error(validation_error), file=sys.stderr)
             return 1
         case editions:
-            _write_site(editions, config)
+            publish_site(editions, config)
             return 0
 
 

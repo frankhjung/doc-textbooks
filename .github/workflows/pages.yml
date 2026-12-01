@@ -29,21 +29,10 @@ jobs:
           enable-cache: true
           python-version: "3.14"
 
-      - name: Install shell linters
-        env:
-          SHFMT_VERSION: v3.14.1
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends shellcheck
-          curl -fsSL "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64" \
-            -o /tmp/shfmt
-          sudo install -m 0755 /tmp/shfmt /usr/local/bin/shfmt
-          rm -f /tmp/shfmt
-
       - name: Sync Python environment
         run: make sync
 
-      - name: Run lint, type, and shell checks
+      - name: Run lint and type checks
         run: make check
 
       - name: Run unit and property tests

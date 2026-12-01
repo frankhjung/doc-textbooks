@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 from scripts.build_site import (
+    BuildConfig,
     DuplicateFilenameError,
     EmptyLibraryError,
     ReservedFilenameError,
@@ -16,6 +17,7 @@ from scripts.build_site import (
     main,
     parse_html_title,
     plan_site,
+    publish_site,
     render_index_html,
     select_thumbnail,
 )
@@ -366,6 +368,99 @@ def test_render_index_html_empty_and_mixed_editions() -> None:
     assert 'alt=""' in rendered
     assert "A &amp; &quot;B&quot;" in rendered
     assert "Plain Edition" in rendered
+
+
+def test_publish_site_replaces_existing_output_atomically(tmp_path: Path) -> None:
+    """Replace existing output directory without leaving staging remnants."""
+    output_dir = tmp_path / "public"
+    output_dir.mkdir()
+    (output_dir / "stale.html").write_text("stale", encoding="utf-8")
+
+    book_dir = tmp_path / "alpha-book"
+    book_dir.mkdir()
+    html_path = book_dir / "Alpha.html"
+    html_path.write_text("<title>Alpha</title>", encoding="utf-8")
+    style_path = tmp_path / "public.css"
+    style_path.write_text("body { margin: 0; }\n", encoding="utf-8")
+
+    config = BuildConfig(
+        root_dir=tmp_path,
+        output_dir=output_dir,
+        style_path=style_path,
+        css_href="public.css",
+        site_title="Textbook Index",
+        allow_empty=False,
+    )
+    publish_site([TextbookEdition(html_path=html_path, title="Alpha")], config)
+
+    assert not (output_dir / "stale.html").exists()
+    assert (output_dir / "Alpha.html").is_file()
+    assert (output_dir / "index.html").is_file()
+    assert (output_dir / "public.css").is_file()
+    assert list(tmp_path.glob(".public-stage.*")) == []
+
+
+def test_publish_site_preserves_existing_output_on_failure(tmp_path: Path) -> None:
+    """Leave prior output intact and remove staging dir when writing fails."""
+    output_dir = tmp_path / "public"
+    output_dir.mkdir()
+    previous_file = output_dir / "previous.html"
+    previous_file.write_text("keep me", encoding="utf-8")
+
+    book_dir = tmp_path / "alpha-book"
+    book_dir.mkdir()
+    html_path = book_dir / "Alpha.html"
+    html_path.write_text("<title>Alpha</title>", encoding="utf-8")
+    bad_jpeg = book_dir / "bad.jpeg"
+    bad_jpeg.write_bytes(b"not-a-jpeg")
+    style_path = tmp_path / "public.css"
+    style_path.write_text("body {}\n", encoding="utf-8")
+
+    config = BuildConfig(
+        root_dir=tmp_path,
+        output_dir=output_dir,
+        style_path=style_path,
+        css_href="public.css",
+        site_title="Textbook Index",
+        allow_empty=False,
+    )
+    edition = TextbookEdition(
+        html_path=html_path,
+        title="Alpha",
+        thumbnail_path=bad_jpeg,
+    )
+
+    with pytest.raises(UnidentifiedImageError):
+        publish_site([edition], config)
+
+    assert previous_file.read_text(encoding="utf-8") == "keep me"
+    assert list(tmp_path.glob(".public-stage.*")) == []
+
+
+def test_main_uses_derived_output_and_style_defaults(tmp_path: Path) -> None:
+    """Derive output directory and stylesheet path from root directory."""
+    book_dir = tmp_path / "alpha-book"
+    book_dir.mkdir()
+    (book_dir / "Alpha.html").write_text("<title>Alpha</title>", encoding="utf-8")
+    (tmp_path / "public.css").write_text("body {}\n", encoding="utf-8")
+
+    exit_code = main(["--root-dir", str(tmp_path)])
+
+    assert exit_code == 0
+    assert (tmp_path / "public" / "index.html").is_file()
+
+
+def test_main_rejects_output_dir_matching_root_dir(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Reject builds where output directory resolves to the root directory."""
+    (tmp_path / "public.css").write_text("body {}\n", encoding="utf-8")
+
+    exit_code = main(["--root-dir", str(tmp_path), "--output-dir", str(tmp_path)])
+
+    assert exit_code == 1
+    assert "output directory must differ from root directory" in capsys.readouterr().err
 
 
 @given(title=NON_BLANK_TEXT)
