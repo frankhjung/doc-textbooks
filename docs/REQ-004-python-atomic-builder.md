@@ -27,3 +27,5 @@ linter steps in item 10.
   restores the backup automatically if renaming fails.
 - Both local development and GitHub Actions no longer require `shellcheck` or
   `shfmt`, and staging/cleanup invariants are covered directly by `pytest`.
+- `publish_site` and `main` report per-textbook processing progress and a final
+  build summary to stdout while keeping validation and path errors on stderr.

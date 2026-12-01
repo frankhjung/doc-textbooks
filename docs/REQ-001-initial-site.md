@@ -1,5 +1,5 @@
 ---
-status: completed
+status: accepted
 ---
 
 # REQ-001: Initial GitHub Pages Textbook Site
@@ -12,13 +12,14 @@ output directory.
 
 ## Functional Requirements
 
-1. A thin shell entrypoint must validate prerequisites, stage output atomically
-   using a temporary directory with deterministic cleanup, and invoke the
-   standalone Python site builder.
+1. *(Superseded by [REQ-004](REQ-004-python-atomic-builder.md))* A thin shell
+   entrypoint must validate prerequisites, stage output atomically using a
+   temporary directory with deterministic cleanup, and invoke the standalone
+   Python site builder.
 2. The Python site builder must discover every candidate textbook directory at
    the repository root, excluding hidden, underscore-prefixed, and
-   infrastructure directories (`docs`, `public`, `scripts`, `templates`,
-   `tests`).
+   infrastructure directories (`docs`, `public`, `scripts`, `tests`; `templates`
+   was later removed in [REQ-003](REQ-003-stdlib-html-rendering.md)).
 3. Only self-contained `*.html` files and companion `.jpeg`/`.jpg` cover
    thumbnails located directly inside each textbook directory may be flattened
    into `public/`; sibling `.pdf` and `.epub` files must not be published.
@@ -31,10 +32,10 @@ output directory.
    aspect ratio and EXIF orientation) and re-encoded as optimised JPEG images in
    `public/`.
 6. Index entries must use each HTML document's first top-level `<title>` value
-   (ignoring comments and nested `<svg>` or `<math>` titles) as the visible
-   label (falling back to the filename stem when blank or missing) and render
-   decorative thumbnails with `alt=""` so screen readers do not announce titles
-   twice.
+   (ignoring comments and nested `<svg>`, `<math>`, `<script>`, `<style>`,
+   `<noscript>`, or `<template>` titles) as the visible label (falling back to
+   the filename stem when blank or missing) and render decorative thumbnails
+   with `alt=""` so screen readers do not announce titles twice.
 7. The generated index must provide client-side text search across all listed
    textbook titles and load a modern CSS stylesheet (`public.css`).
 8. The build must fail when distinct HTML or JPEG source files collide
@@ -44,9 +45,11 @@ output directory.
    with an explicit override flag (`--allow-empty`) reserved for empty-state
    tests.
 10. A GitHub Actions pipeline must:
-    - sync locked Python dependencies (`Jinja2`, `pillow`, `pyright`, `ruff`,
-      `pytest`, `hypothesis`) via `uv`,
-    - run all lint, format, strict type, and shell checks (`make check`) on
+    - sync locked Python dependencies (`pillow`, `pyright`, `ruff`, `pytest`,
+      `hypothesis`; `Jinja2` was later removed in
+      [REQ-003](REQ-003-stdlib-html-rendering.md)) via `uv`,
+    - run all lint, format, and strict type checks (`make check`; shell checks
+      were later removed in [REQ-004](REQ-004-python-atomic-builder.md)) on
       both pull requests and `main` pushes,
     - run unit and property-based tests (`make test`),
     - build `public/` (`make build`),
@@ -68,11 +71,13 @@ output directory.
 ## Implementation Mapping
 
 - Project overview and quick start: [README.md](../README.md)
-- Build entrypoint: [build.sh](../build.sh)
+- Build entrypoint: removed `build.sh` (folded into `scripts/build_site.py`
+  per [REQ-004](REQ-004-python-atomic-builder.md))
 - Python site builder: [build_site.py](../scripts/build_site.py)
 - Project manifest: [pyproject.toml](../pyproject.toml)
 - Lockfile: [uv.lock](../uv.lock)
-- Jinja template: [index.html.j2](../templates/index.html.j2)
+- HTML index rendering: removed `templates/index.html.j2` (replaced by stdlib
+  rendering per [REQ-003](REQ-003-stdlib-html-rendering.md))
 - Task runner: [Makefile](../Makefile)
 - Unit and property tests: [test_build_site.py](../tests/test_build_site.py)
 - Stylesheet: [public.css](../public.css)
@@ -83,6 +88,7 @@ output directory.
 ## Validation Notes
 
 - All domain terms align with [GLOSSARY.md](../GLOSSARY.md).
-- Static checks (`ruff`, `pyright` strict mode, `shellcheck`, `shfmt`),
-  `pytest` unit and Hypothesis property tests, 320 px JPEG thumbnail resizing,
-  and the full atomic `make build` output are verified before deployment.
+- Static checks (`ruff` and `pyright` strict mode; `shellcheck` and `shfmt` were
+  removed in [REQ-004](REQ-004-python-atomic-builder.md)), `pytest` unit and
+  Hypothesis property tests, 320 px JPEG thumbnail resizing, and the full
+  atomic `make build` output are verified before deployment.

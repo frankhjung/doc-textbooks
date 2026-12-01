@@ -1,5 +1,5 @@
 ---
-status: completed
+status: accepted
 ---
 
 # REQ-002: Data-Oriented Site Pipeline
@@ -28,8 +28,8 @@ all external [REQ-001](REQ-001-initial-site.md) behaviour.
 
 ## Consequences
 
-- `scripts/build_site.py` shrinks from 12 classes to 6 and removes redundant
+- `scripts/build_site.py` shrank from 12 classes to 6 and removed redundant
   intermediate mappings and DOM tag-stack tracking (`VOID_ELEMENTS`).
 - Should a remote or non-filesystem asset source be added later, a `Protocol`
-  boundary can be introduced around `discover_books` and `_write_site` without
+  boundary can be introduced around `discover_books` and publishing without
   altering the pure planning core.

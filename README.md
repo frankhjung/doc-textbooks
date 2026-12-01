@@ -23,7 +23,7 @@ make sync
 make check
 make test
 make build
-uv run python -m http.server --directory public 8000
+uv run --frozen python -m http.server --directory public 8000
 ```
 
 To test empty-library rendering without textbooks present, pass `--allow-empty`
@@ -35,23 +35,24 @@ uv run --frozen python scripts/build_site.py --allow-empty
 
 ### Make Targets
 
-| Target   | Purpose                                         |
-| -------- | ----------------------------------------------- |
-| `help`   | Show available Make targets (default goal)      |
-| `sync`   | Sync locked Python dependencies into `.venv/`   |
-| `format` | Format Python sources (`ruff`)                  |
-| `check`  | Run `ruff` and `pyright` checks                 |
-| `lint`   | Alias for `check`                               |
-| `test`   | Run `pytest` unit and Hypothesis property tests |
-| `build`  | Build the flattened static site into `public/`  |
-| `clean`  | Remove generated site output and tool caches    |
+| Target    | Purpose                                         |
+| --------- | ----------------------------------------------- |
+| `help`    | Show available Make targets                     |
+| `default` | Check, test, and build pages (default goal)     |
+| `sync`    | Sync locked Python dependencies into `.venv/`   |
+| `format`  | Format Python sources (`ruff`)                  |
+| `check`   | Run `ruff` and `pyright` checks                 |
+| `lint`    | Alias for `check`                               |
+| `test`    | Run `pytest` unit and Hypothesis property tests |
+| `build`   | Build the flattened static site into `public/`  |
+| `clean`   | Remove generated site output and tool caches    |
 
 ## Build and Deployment Workflow
 
 Local builds and the GitHub Actions pipeline follow the same deterministic
 stages, using `scripts/build_site.py` for discovery, invariant checks,
-thumbnail resizing, atomic temporary staging, flattening, and stdlib HTML
-index rendering.
+thumbnail resizing, atomic temporary staging, flattening, stdlib HTML index
+rendering, and stdout progress reporting.
 
 ```mermaid
 flowchart TD
@@ -85,6 +86,11 @@ flowchart TD
 3. Run `make check`, `make test`, and `make build`, then preview `public/`
    before committing.
 
+## Textbooks
+
+The textbooks are hosted on GitHub pages at
+<https://frankhjung.github.io/doc-textbooks/>
+
 ## Project Documentation
 
 - [Domain Glossary](GLOSSARY.md) — canonical domain definitions
@@ -98,8 +104,9 @@ flowchart TD
   refactoring consolidating the site builder around `TextbookEdition`.
 - [REQ-003: Stdlib HTML Index Rendering][req-003] — accepted replacement of
   `Jinja2` and `templates/` with pure Python 3.14 `t`-string HTML rendering.
-- [REQ-004: Python-Only Atomic Site Builder][req-004] — accepted consolidation of
-  `build.sh` atomic staging and path defaults into `scripts/build_site.py`.
+- [REQ-004: Python-Only Atomic Site Builder][req-004] — accepted
+  consolidation of `build.sh` atomic staging and path defaults into
+  `scripts/build_site.py`.
 
 [req-001]: docs/REQ-001-initial-site.md
 [req-002]: docs/REQ-002-data-oriented-pipeline.md

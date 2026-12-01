@@ -8,7 +8,9 @@ We replaced `Jinja2` and `templates/index.html.j2` in
 [build_site.py](../scripts/build_site.py) with pure standard-library HTML
 rendering (`render_index_html`) backed by Python 3.14 `string.templatelib`
 `t`-string auto-escaping, removing `--template`, `BuildConfig.template_path`,
-and the `templates/` directory.
+and the `templates/` directory. This supersedes
+[REQ-001](REQ-001-initial-site.md) items 2 (`templates` exclusion), 10
+(`Jinja2` dependency), and the `index.html.j2` mapping.
 
 ## Considered Options
 
