@@ -91,7 +91,7 @@ flowchart TD
   (`Textbook Directory`, `Textbook Edition`, `Textbook Thumbnail`,
   `Flattened Output`, `Index Entry`, `Reserved Filename`, and
   `Empty-Library Guard`).
-- [REQ-001: Initial GitHub Pages Textbook Site](docs/REQ-001-initial-site.md) —
+- [REQ-001: Initial GitHub Pages Textbook Site][req-001] —
   accepted site architecture, thumbnail rules, CI/CD pipeline, and build
   hygiene.
 - [REQ-002: Data-Oriented Site Pipeline][req-002] — accepted data-oriented
@@ -101,6 +101,7 @@ flowchart TD
 - [REQ-004: Python-Only Atomic Site Builder][req-004] — accepted consolidation of
   `build.sh` atomic staging and path defaults into `scripts/build_site.py`.
 
+[req-001]: docs/REQ-001-initial-site.md
 [req-002]: docs/REQ-002-data-oriented-pipeline.md
 [req-003]: docs/REQ-003-stdlib-html-rendering.md
 [req-004]: docs/REQ-004-python-atomic-builder.md

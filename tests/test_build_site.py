@@ -267,8 +267,14 @@ def test_main_flattens_html_and_jpeg_thumbnails(
         ]
     )
 
+    captured = capsys.readouterr()
     assert exit_code == 0
-    assert capsys.readouterr().err == ""
+    assert captured.err == ""
+    assert captured.out.splitlines() == [
+        "Processing: Alpha & Co (Alpha.html, thumbnail: cover.jpeg)",
+        "Processing: Beta (Beta.html, no thumbnail)",
+        f"Built 2 textbooks in {output_dir}",
+    ]
     produced = {item.name for item in output_dir.iterdir()}
     assert produced == {
         "Alpha.html",
@@ -391,7 +397,17 @@ def test_publish_site_replaces_existing_output_atomically(tmp_path: Path) -> Non
         site_title="Textbook Index",
         allow_empty=False,
     )
-    publish_site([TextbookEdition(html_path=html_path, title="Alpha")], config)
+    messages: list[str] = []
+    publish_site(
+        [TextbookEdition(html_path=html_path, title="Alpha")],
+        config,
+        on_progress=messages.append,
+    )
+
+    assert messages == [
+        "Processing: Alpha (Alpha.html, no thumbnail)",
+        f"Built 1 textbook in {output_dir}",
+    ]
 
     assert not (output_dir / "stale.html").exists()
     assert (output_dir / "Alpha.html").is_file()

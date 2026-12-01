@@ -449,15 +449,35 @@ def _write_thumbnail(
         image.save(dest_path, format="JPEG", quality=quality, optimize=True)
 
 
+def _format_edition_progress(edition: TextbookEdition) -> str:
+    """Format a per-textbook progress message for build output."""
+    thumbnail_info = (
+        f"thumbnail: {edition.thumbnail_path.name}"
+        if edition.thumbnail_path is not None
+        else "no thumbnail"
+    )
+    return f"Processing: {edition.title} ({edition.html_path.name}, {thumbnail_info})"
+
+
+def _format_build_summary(count: int, output_dir: Path) -> str:
+    """Format the final summary line after atomic publication."""
+    noun = "textbook" if count == 1 else "textbooks"
+    return f"Built {count} {noun} in {output_dir}"
+
+
 def _write_site(
     editions: Sequence[TextbookEdition],
     config: BuildConfig,
     output_dir: Path,
+    *,
+    on_progress: Callable[[str], None] | None = None,
 ) -> None:
     """Materialise flattened HTML, JPEG thumbnails, CSS, and index page."""
     output_dir.mkdir(parents=True, exist_ok=True)
     copied_thumbnails: set[Path] = set()
     for edition in editions:
+        if on_progress is not None:
+            on_progress(_format_edition_progress(edition))
         shutil.copy2(edition.html_path, output_dir / edition.html_path.name)
         if (
             edition.thumbnail_path is not None
@@ -480,6 +500,8 @@ def _write_site(
 def publish_site(
     editions: Sequence[TextbookEdition],
     config: BuildConfig,
+    *,
+    on_progress: Callable[[str], None] | None = None,
 ) -> None:
     """Stage site output in a temporary directory and replace output atomically."""
     if config.output_dir.resolve() == config.root_dir.resolve():
@@ -494,7 +516,7 @@ def publish_site(
     ) as stage_root:
         stage_path = Path(stage_root)
         staged_output = stage_path / (config.output_dir.name or "public")
-        _write_site(editions, config, staged_output)
+        _write_site(editions, config, staged_output, on_progress=on_progress)
 
         backup_dir = stage_path / "previous"
         had_existing = config.output_dir.exists() or config.output_dir.is_symlink()
@@ -511,6 +533,8 @@ def publish_site(
             ):
                 backup_dir.rename(config.output_dir)
             raise
+    if on_progress is not None:
+        on_progress(_format_build_summary(len(editions), config.output_dir))
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> BuildConfig:
@@ -580,7 +604,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(_format_validation_error(validation_error), file=sys.stderr)
             return 1
         case editions:
-            publish_site(editions, config)
+            publish_site(editions, config, on_progress=print)
             return 0
 
 
