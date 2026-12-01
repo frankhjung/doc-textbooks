@@ -58,11 +58,11 @@ directly to the build script:
 Local builds and the GitHub Actions pipeline follow the same deterministic
 stages, using `build.sh` for atomic temporary staging and
 `scripts/build_site.py` for discovery, invariant checks, thumbnail resizing,
-flattening, and Jinja2 index rendering.
+flattening, and stdlib HTML index rendering.
 
 ```mermaid
 flowchart TD
-  src["Source Directories (HTML, JPEG, CSS, Template)"]
+  src["Source Directories (HTML, JPEG, CSS)"]
   sync["make sync (uv sync --locked)"]
   check["make check (ruff, pyright, shellcheck, shfmt)"]
   test["make test (pytest + Hypothesis)"]
@@ -103,5 +103,8 @@ flowchart TD
   hygiene.
 - [REQ-002: Data-Oriented Site Pipeline][req-002] — accepted data-oriented
   refactoring consolidating the site builder around `TextbookEdition`.
+- [REQ-003: Stdlib HTML Index Rendering][req-003] — accepted replacement of
+  `Jinja2` and `templates/` with pure Python 3.14 `t`-string HTML rendering.
 
 [req-002]: docs/REQ-002-data-oriented-pipeline.md
+[req-003]: docs/REQ-003-stdlib-html-rendering.md

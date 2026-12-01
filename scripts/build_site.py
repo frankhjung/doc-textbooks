@@ -2,6 +2,7 @@
 """Build flattened textbook static assets and generate the searchable index."""
 
 import argparse
+import html
 import re
 import shutil
 import sys
@@ -10,15 +11,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
+from string.templatelib import Interpolation, Template
 from typing import assert_never, override
 from urllib.parse import quote
 
-from jinja2 import Environment
 from PIL import Image, ImageOps
 
-EXCLUDED_DIRS: frozenset[str] = frozenset(
-    {"docs", "public", "scripts", "templates", "tests"}
-)
+EXCLUDED_DIRS: frozenset[str] = frozenset({"docs", "public", "scripts", "tests"})
 RESERVED_FILENAMES: frozenset[str] = frozenset({"index.html", "public.css"})
 JPEG_SUFFIXES: frozenset[str] = frozenset({".jpeg", ".jpg"})
 THUMBNAIL_MAX_WIDTH: int = 320
@@ -92,7 +91,6 @@ class BuildConfig:
 
     root_dir: Path
     output_dir: Path
-    template_path: Path
     style_path: Path
     css_href: str
     site_title: str
@@ -238,28 +236,131 @@ def plan_site(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _SafeHtml:
+    """Trusted pre-rendered HTML fragment exempt from escaping."""
+
+    markup: str
+
+
+_SEARCH_SCRIPT: _SafeHtml = _SafeHtml(
+    """\
+  <script>
+    const searchInput = document.getElementById('book-search');
+    const cards = Array.from(document.querySelectorAll('.book-card'));
+    const results = document.getElementById('book-results');
+
+    searchInput?.addEventListener('input', (event) => {
+      const query = event.target.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      cards.forEach((card) => {
+        const text = card.dataset.title || '';
+        const match = text.includes(query);
+        card.hidden = !match;
+        if (match) {
+          visibleCount += 1;
+        }
+      });
+
+      let message = results.querySelector('.search-empty');
+      if (visibleCount === 0 && cards.length > 0) {
+        if (!message) {
+          message = document.createElement('p');
+          message.className = 'empty-state search-empty';
+          message.textContent = 'No textbooks match your search.';
+          results.appendChild(message);
+        }
+      } else if (message) {
+        message.remove();
+      }
+    });
+  </script>
+"""
+)
+
+
+def _render_html(template: Template) -> _SafeHtml:
+    """Evaluate a t-string template, escaping every untrusted interpolation."""
+    parts: list[str] = []
+    for item in template:
+        match item:
+            case str():
+                parts.append(item)
+            case Interpolation(value=_SafeHtml(markup=markup)):
+                parts.append(markup)
+            case Interpolation(value=value):
+                parts.append(html.escape(str(value), quote=True))
+    return _SafeHtml("".join(parts))
+
+
+def _render_book_card(entry: TextbookEdition) -> _SafeHtml:
+    """Render a single searchable textbook card fragment."""
+    thumb_block = (
+        _render_html(
+            t"""\
+          <div class="book-thumb-frame">
+            <img class="book-thumb" src="{entry.thumbnail_href}"
+                 alt="" loading="lazy" decoding="async">
+          </div>
+"""
+        )
+        if entry.thumbnail_href is not None
+        else _SafeHtml("")
+    )
+    return _render_html(
+        t"""\
+      <article class="book-card" data-title="{entry.search_text}">
+        <a class="book-link" href="{entry.href}">
+{thumb_block}          <span class="book-title">{entry.title}</span>
+        </a>
+      </article>
+"""
+    )
+
+
 def render_index_html(
-    template_text: str,
-    *,
-    site_title: str,
-    css_href: str,
     entries: Sequence[TextbookEdition],
+    *,
+    site_title: str = DEFAULT_SITE_TITLE,
+    css_href: str = DEFAULT_CSS_HREF,
     empty_message: str = DEFAULT_EMPTY_MESSAGE,
 ) -> str:
-    """Render the index HTML document from template source and entries."""
-    environment = Environment(
-        autoescape=True,
-        keep_trailing_newline=True,
-        trim_blocks=True,
-        lstrip_blocks=True,
+    """Render the searchable index HTML document from textbook entries."""
+    body_section = (
+        _SafeHtml("".join(_render_book_card(entry).markup for entry in entries))
+        if entries
+        else _render_html(t'      <p class="empty-state">{empty_message}</p>\n')
     )
-    rendered = environment.from_string(template_text).render(
-        site_title=site_title,
-        css_href=css_href,
-        entries=entries,
-        empty_message=empty_message,
-    )
-    return rendered if rendered.endswith("\n") else f"{rendered}\n"
+    return _render_html(
+        t"""\
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+        content="Searchable index of interactive textbook HTML files.">
+  <title>{site_title}</title>
+  <link rel="stylesheet" href="{css_href}">
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">GitHub Pages Library</p>
+      <h1>{site_title}</h1>
+      <p class="subtitle">Search and open available textbook HTML editions.</p>
+      <label class="search-label" for="book-search">Search textbooks</label>
+      <input id="book-search" type="search" placeholder="Type a title..."
+             autocomplete="off">
+    </header>
+    <section id="book-results" class="book-grid" aria-live="polite">
+{body_section}    </section>
+  </main>
+{_SEARCH_SCRIPT}</body>
+</html>
+"""
+    ).markup
 
 
 def _format_validation_error(error: ValidationError) -> str:
@@ -362,12 +463,10 @@ def _write_site(editions: Sequence[TextbookEdition], config: BuildConfig) -> Non
             )
             copied_thumbnails.add(edition.thumbnail_path)
     shutil.copy2(config.style_path, config.output_dir / "public.css")
-    template_text = config.template_path.read_text(encoding="utf-8")
     index_html = render_index_html(
-        template_text,
+        editions,
         site_title=config.site_title,
         css_href=config.css_href,
-        entries=editions,
     )
     (config.output_dir / "index.html").write_text(index_html, encoding="utf-8")
 
@@ -379,7 +478,6 @@ def _parse_args(argv: Sequence[str] | None = None) -> BuildConfig:
     )
     parser.add_argument("--root-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--template", required=True, type=Path)
     parser.add_argument("--style", required=True, type=Path)
     parser.add_argument("--css-href", default=DEFAULT_CSS_HREF)
     parser.add_argument("--site-title", default=DEFAULT_SITE_TITLE)
@@ -388,7 +486,6 @@ def _parse_args(argv: Sequence[str] | None = None) -> BuildConfig:
     return BuildConfig(
         root_dir=namespace.root_dir,
         output_dir=namespace.output_dir,
-        template_path=namespace.template,
         style_path=namespace.style,
         css_href=namespace.css_href,
         site_title=namespace.site_title,
@@ -401,10 +498,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = _parse_args(argv)
     required_paths = (
         (config.root_dir.is_dir(), f"root directory does not exist: {config.root_dir}"),
-        (
-            config.template_path.is_file(),
-            f"template file does not exist: {config.template_path}",
-        ),
         (
             config.style_path.is_file(),
             f"stylesheet file does not exist: {config.style_path}",

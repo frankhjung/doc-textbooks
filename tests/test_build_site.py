@@ -79,7 +79,6 @@ def test_discover_books_excludes_hidden_infra_and_symlinks(
         "docs",
         "public",
         "scripts",
-        "templates",
         "tests",
     )
     for name in excluded:
@@ -230,9 +229,8 @@ def test_main_flattens_html_and_jpeg_thumbnails(
     book_a = tmp_path / "alpha-book"
     book_b = tmp_path / "beta-book"
     tests_dir = tmp_path / "tests"
-    templates_dir = tmp_path / "templates"
     output_dir = tmp_path / "public"
-    for directory in (book_a, book_b, tests_dir, templates_dir):
+    for directory in (book_a, book_b, tests_dir):
         directory.mkdir()
 
     (book_a / "Alpha.html").write_text(
@@ -255,18 +253,6 @@ def test_main_flattens_html_and_jpeg_thumbnails(
 
     style_path = tmp_path / "public.css"
     style_path.write_text("body { margin: 0; }\n", encoding="utf-8")
-    template_path = templates_dir / "index.html.j2"
-    template_path.write_text(
-        "<!DOCTYPE html><html><head><link href='{{ css_href }}'></head>"
-        "<body>{% for entry in entries %}"
-        "<article><a href='{{ entry.href }}'>"
-        "{% if entry.thumbnail_href %}"
-        "<img src='{{ entry.thumbnail_href }}' alt=''>"
-        "{% endif %}"
-        "<span>{{ entry.title }}</span></a></article>"
-        "{% else %}{{ empty_message }}{% endfor %}</body></html>\n",
-        encoding="utf-8",
-    )
 
     exit_code = main(
         [
@@ -274,8 +260,6 @@ def test_main_flattens_html_and_jpeg_thumbnails(
             str(tmp_path),
             "--output-dir",
             str(output_dir),
-            "--template",
-            str(template_path),
             "--style",
             str(style_path),
         ]
@@ -295,7 +279,10 @@ def test_main_flattens_html_and_jpeg_thumbnails(
         assert resized.size == (320, 480)
     index_text = (output_dir / "index.html").read_text(encoding="utf-8")
     assert "Alpha &amp; Co" in index_text
-    assert "<img src='cover.jpeg' alt=''>" in index_text
+    assert 'src="cover.jpeg"' in index_text
+    assert 'alt=""' in index_text
+    assert 'id="book-search"' in index_text
+    assert 'href="public.css"' in index_text
     assert "Fixture" not in index_text
 
 
@@ -304,8 +291,6 @@ def test_main_returns_nonzero_on_duplicate_or_empty(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Exit with status 1 and report diagnostics on invalid library layouts."""
-    template_path = tmp_path / "index.html.j2"
-    template_path.write_text("{{ empty_message }}\n", encoding="utf-8")
     style_path = tmp_path / "public.css"
     style_path.write_text("body {}\n", encoding="utf-8")
     output_dir = tmp_path / "public"
@@ -316,8 +301,6 @@ def test_main_returns_nonzero_on_duplicate_or_empty(
             str(tmp_path),
             "--output-dir",
             str(output_dir),
-            "--template",
-            str(template_path),
             "--style",
             str(style_path),
         ]
@@ -340,14 +323,49 @@ def test_main_returns_nonzero_on_duplicate_or_empty(
             str(tmp_path),
             "--output-dir",
             str(output_dir),
-            "--template",
-            str(template_path),
             "--style",
             str(style_path),
         ]
     )
     assert dup_code == 1
     assert "duplicate filename detected" in capsys.readouterr().err
+
+
+def test_render_index_html_empty_and_mixed_editions() -> None:
+    """Render empty state and mixed thumbnail/no-thumbnail editions safely."""
+    empty_html = render_index_html(
+        [],
+        site_title='Books & "Notes"',
+        css_href="site.css?v=1&2",
+        empty_message="<No books>",
+    )
+    assert empty_html.endswith("\n")
+    assert "<title>Books &amp; &quot;Notes&quot;</title>" in empty_html
+    assert 'href="site.css?v=1&amp;2"' in empty_html
+    assert '<p class="empty-state">&lt;No books&gt;</p>' in empty_html
+    assert 'class="book-card"' not in empty_html
+    assert 'id="book-search"' in empty_html
+
+    editions = [
+        TextbookEdition(
+            html_path=Path("/books/a/WithCover.html"),
+            title='A & "B"',
+            thumbnail_path=Path("/books/a/cover.jpeg"),
+        ),
+        TextbookEdition(
+            html_path=Path("/books/b/Plain.html"),
+            title="Plain Edition",
+            thumbnail_path=None,
+        ),
+    ]
+    rendered = render_index_html(editions)
+    assert rendered.endswith("\n")
+    assert rendered.count('class="book-card"') == 2
+    assert rendered.count('class="book-thumb-frame"') == 1
+    assert 'src="cover.jpeg"' in rendered
+    assert 'alt=""' in rendered
+    assert "A &amp; &quot;B&quot;" in rendered
+    assert "Plain Edition" in rendered
 
 
 @given(title=NON_BLANK_TEXT)
@@ -401,17 +419,15 @@ def test_property_plan_site_sorts_entries_and_escapes_html(
         ),
     ]
     rendered = render_index_html(
-        "{% for e in entries %}<a href='{{ e.href }}'>"
-        "{% if e.thumbnail_href %}"
-        "<img src='{{ e.thumbnail_href }}' alt=''>"
-        "{% endif %}{{ e.title }}</a>{% endfor %}",
+        xss_entries,
         site_title="Library",
         css_href="public.css",
-        entries=xss_entries,
     )
-    assert "<script>" not in rendered
+    assert "<script>alert(1)</script>" not in rendered
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in rendered
-    assert "src='xss-cover.jpeg'" in rendered
+    assert 'src="xss-cover.jpeg"' in rendered
+    assert 'alt=""' in rendered
+    assert rendered.endswith("\n")
 
 
 @given(stem=SAFE_STEMS)

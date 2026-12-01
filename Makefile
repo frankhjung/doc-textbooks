@@ -15,13 +15,15 @@ PYTHON_PATHS := scripts tests
 SHELL_SCRIPTS := build.sh
 SHFMT_FLAGS := -i 2 -ci -bn
 
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := default	
 .PHONY: help sync format check lint test build clean
 
 help: ## Show available Make targets
 	@awk 'BEGIN {FS = ":.*##"; printf "Usage: make <target>\n\nTargets:\n"} \
 		/^[a-zA-Z0-9_.-]+:.*##/ {printf "  %-10s %s\n", $$1, $$2}' \
 		$(MAKEFILE_LIST)
+
+default: check test build	## Check, test and build pages
 
 sync: ## Sync locked Python dependencies into .venv
 	$(UV) sync --locked

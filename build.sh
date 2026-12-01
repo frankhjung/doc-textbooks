@@ -10,7 +10,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly SCRIPT_DIR
 readonly PUBLIC_DIR="${SCRIPT_DIR}/public"
 readonly STYLE_FILE="${SCRIPT_DIR}/public.css"
-readonly TEMPLATE_FILE="${SCRIPT_DIR}/templates/index.html.j2"
 readonly BUILD_SCRIPT="${SCRIPT_DIR}/scripts/build_site.py"
 
 STAGE_DIR=""
@@ -39,7 +38,6 @@ check_dependencies() {
 validate_inputs() {
   local -r required_files=(
     "${STYLE_FILE}"
-    "${TEMPLATE_FILE}"
     "${BUILD_SCRIPT}"
   )
   local file_path=""
@@ -56,7 +54,6 @@ stage_and_publish() {
   uv run --frozen python "${BUILD_SCRIPT}" \
     --root-dir "${SCRIPT_DIR}" \
     --output-dir "${staged_public}" \
-    --template "${TEMPLATE_FILE}" \
     --style "${STYLE_FILE}" \
     "$@"
 

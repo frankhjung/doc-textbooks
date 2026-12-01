@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: completed
 ---
 
 # REQ-001: Initial GitHub Pages Textbook Site
