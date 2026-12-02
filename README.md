@@ -86,6 +86,14 @@ flowchart TD
 3. Run `make check`, `make test`, and `make build`, then preview `public/`
    before committing.
 
+## Convert a Textbook to EPUB
+
+Use Calibre's `ebook-convert` converter to convert a textbook to EPUB format.
+
+```bash
+ebook-convert book.md book.epub --cover book.jpeg --title "Book Title" --authors "Gemini Notebook" --enable-heuristics --epub-version 3
+```
+
 ## Textbooks
 
 The textbooks are hosted on GitHub pages at
