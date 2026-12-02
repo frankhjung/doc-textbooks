@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: completed
 ---
 
 # REQ-003: Stdlib HTML Index Rendering

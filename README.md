@@ -12,6 +12,7 @@ for GitHub Pages.
 - `uv` for locked dependency management (`pyright`, `ruff`, `pytest`, and
   `hypothesis` are installed into `.venv/` via `make sync`)
 - GNU Make
+- `pandoc` (optional; required only for `make epub`)
 
 ### Setup and Local Preview
 
@@ -35,17 +36,18 @@ uv run --frozen python scripts/build_site.py --allow-empty
 
 ### Make Targets
 
-| Target    | Purpose                                         |
-| --------- | ----------------------------------------------- |
-| `help`    | Show available Make targets                     |
-| `default` | Check, test, and build pages (default goal)     |
-| `sync`    | Sync locked Python dependencies into `.venv/`   |
-| `format`  | Format Python sources (`ruff`)                  |
-| `check`   | Run `ruff` and `pyright` checks                 |
-| `lint`    | Alias for `check`                               |
+| Target    | Purpose                                        |
+| --------- | ---------------------------------------------- |
+| `help`    | Show available Make targets                    |
+| `default` | Check, test, and build pages (default goal)    |
+| `sync`    | Sync locked Python dependencies into `.venv/`  |
+| `format`  | Format Python sources (`ruff`)                 |
+| `check`   | Run `ruff` and `pyright` checks                |
+| `lint`    | Alias for `check`                              |
 | `test`    | Run `pytest` unit and Hypothesis property tests |
-| `build`   | Build the flattened static site into `public/`  |
-| `clean`   | Remove generated site output and tool caches    |
+| `build`   | Build the flattened static site into `public/` |
+| `epub`    | Build EPUB 3 e-books from Textbook Manuscripts |
+| `clean`   | Remove generated site output and tool caches   |
 
 ## Build and Deployment Workflow
 
@@ -88,11 +90,33 @@ flowchart TD
 
 ## Convert a Textbook to EPUB
 
-Use Calibre's `ebook-convert` converter to convert a textbook to EPUB format.
+Use `make epub` to build EPUB 3 e-books from every Textbook Manuscript
+(`<dir>/*.md`) using `pandoc` and the reader-adaptive [epub.css](epub.css)
+stylesheet:
 
 ```bash
-ebook-convert book.md book.epub --cover book.jpeg --title "Book Title" --authors "Gemini Notebook" --enable-heuristics --epub-version 3
+make epub
 ```
+
+To build a single textbook or override metadata and cover art from the command
+line:
+
+```bash
+make my-textbook/my-textbook.epub
+make epub BOOK=my-textbook/my-textbook.md TITLE="Book Title" AUTHOR="Gemini Notebook"
+make epub BOOK=my-textbook/my-textbook.md COVER=my-textbook/custom-cover.jpeg
+```
+
+Precedence is CLI overrides (`TITLE`, `AUTHOR`, `EPUB_LANG`, `COVER`) over YAML
+front matter inside the `.md` file, falling back to the first `#` H1 heading,
+`Gemini Notebook`, `en-AU`, and a matching sibling `.jpeg`/`.jpg` cover image.
+When authoring new Markdown manuscripts, reserve `#` (H1) headings for chapter
+and appendix titles and use `##`/`###` for subsections so EPUB chapter splits
+align cleanly.
+
+`epub` is excluded from `make` (`default`) and `make clean` so CI stays
+Python-only and committed `.epub` files without a `.md` manuscript are never
+deleted.
 
 ## Textbooks
 
@@ -102,9 +126,9 @@ The textbooks are hosted on GitHub pages at
 ## Project Documentation
 
 - [Domain Glossary](GLOSSARY.md) — canonical domain definitions
-  (`Textbook Directory`, `Textbook Edition`, `Textbook Thumbnail`,
-  `Flattened Output`, `Index Entry`, `Reserved Filename`, and
-  `Empty-Library Guard`).
+  (`Textbook Directory`, `Textbook Edition`, `Textbook Manuscript`,
+  `Textbook Thumbnail`, `Flattened Output`, `Index Entry`,
+  `Reserved Filename`, and `Empty-Library Guard`).
 - [REQ-001: Initial GitHub Pages Textbook Site][req-001] —
   accepted site architecture, thumbnail rules, CI/CD pipeline, and build
   hygiene.
@@ -115,8 +139,11 @@ The textbooks are hosted on GitHub pages at
 - [REQ-004: Python-Only Atomic Site Builder][req-004] — accepted
   consolidation of `build.sh` atomic staging and path defaults into
   `scripts/build_site.py`.
+- [REQ-005: Pandoc Markdown-to-EPUB Build Target][req-005] — accepted
+  `pandoc` EPUB 3 target, `epub.css` stylesheet, and metadata fallback rules.
 
 [req-001]: docs/REQ-001-initial-site.md
 [req-002]: docs/REQ-002-data-oriented-pipeline.md
 [req-003]: docs/REQ-003-stdlib-html-rendering.md
 [req-004]: docs/REQ-004-python-atomic-builder.md
+[req-005]: docs/REQ-005-pandoc-epub-build.md

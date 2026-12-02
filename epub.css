@@ -1,0 +1,210 @@
+/* Reader-adaptive EPUB 3 stylesheet for textbook manuscripts.
+ * Foreground, background, and base body sizing remain inherited so e-reader
+ * light, sepia, and dark themes behave cleanly.
+ */
+
+/* Headings */
+h1,
+h2,
+h3,
+h4 {
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+h1 {
+  page-break-before: always;
+  break-before: page;
+}
+
+/* Inline code */
+code {
+  font-family:
+    "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background-color: rgba(128, 128, 128, 0.12);
+  border: 1px solid rgba(128, 128, 128, 0.28);
+  padding: 0.08em 0.3em;
+  border-radius: 2px;
+}
+
+/* Code blocks and syntax highlighting */
+pre,
+div.sourceCode {
+  margin: 1em 0;
+  padding: 0.75em 0.9em;
+  background-color: rgba(128, 128, 128, 0.08);
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-left: 3px solid #1f4e5f;
+  border-radius: 4px;
+}
+
+div.sourceCode pre {
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+pre code {
+  background-color: transparent;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: inherit;
+}
+
+pre,
+pre > code.sourceCode {
+  font-family:
+    "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+
+code span.kw,
+code span.cf,
+code span.im {
+  color: #1f4e5f;
+  font-weight: 600;
+}
+
+code span.dt {
+  color: #7c3a12;
+  font-weight: 500;
+}
+
+code span.op {
+  color: #990f3d;
+}
+
+code span.st,
+code span.ch {
+  color: #1b6b4b;
+}
+
+code span.co,
+code span.do,
+code span.an {
+  color: #595e66;
+  font-style: italic;
+}
+
+code span.fu {
+  color: #1f4e5f;
+}
+
+code span.dv,
+code span.bn,
+code span.fl {
+  color: #7c3a12;
+}
+
+code span.pp {
+  color: #7c3a12;
+}
+
+code span.er {
+  color: #b42318;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  pre,
+  div.sourceCode {
+    border-left-color: #7cc4d9;
+  }
+
+  code span.kw,
+  code span.cf,
+  code span.im,
+  code span.fu {
+    color: #7cc4d9;
+  }
+
+  code span.dt,
+  code span.dv,
+  code span.bn,
+  code span.fl,
+  code span.pp {
+    color: #e6a96b;
+  }
+
+  code span.op {
+    color: #f08ca8;
+  }
+
+  code span.st,
+  code span.ch {
+    color: #6dd3a6;
+  }
+
+  code span.co,
+  code span.do,
+  code span.an {
+    color: #9fa6b2;
+  }
+
+  code span.er {
+    color: #f97066;
+  }
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2em 0;
+  font-size: 0.9em;
+}
+
+th,
+td {
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  padding: 0.45em 0.6em;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background-color: rgba(128, 128, 128, 0.12);
+  font-weight: 600;
+}
+
+/* Callout blockquotes */
+blockquote {
+  margin: 1em 0;
+  padding: 0.65em 1em;
+  border-left: 3px solid #f2b705;
+  background-color: rgba(128, 128, 128, 0.07);
+}
+
+blockquote > :first-child {
+  margin-top: 0;
+}
+
+blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Figures and images */
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+figure {
+  margin: 1.2em 0;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+figcaption {
+  font-size: 0.85em;
+  margin-top: 0.4em;
+}

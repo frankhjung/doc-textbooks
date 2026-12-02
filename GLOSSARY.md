@@ -39,6 +39,15 @@ Textbook Editions.
 
 _Avoid_: discovered book, textbook source
 
+## Textbook Manuscript
+
+An optional Markdown (`.md`) source file located directly inside a Textbook
+Directory used to generate a companion `.epub` e-book. Unlike a Textbook
+Edition, neither a Textbook Manuscript nor its generated `.epub` is published
+into the Flattened Output.
+
+_Avoid_: markdown edition, book markdown
+
 ## Textbook Thumbnail
 
 An optional `.jpeg` or `.jpg` cover image located directly inside a Textbook

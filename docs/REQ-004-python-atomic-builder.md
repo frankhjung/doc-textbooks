@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: completed
 ---
 
 # REQ-004: Python-Only Atomic Site Builder
