@@ -24,10 +24,12 @@
 - Appendix B: Key GHC & Haskell Libraries Needed Page 58
 - Appendix C: Key GHC Language Pragmas Required Page 59
 
+![Type-Level Programming Roadmap](Type-Level_Programming_Roadmap.png)
+
 ---
 
-|  | PART I · CHAPTER 1 The Algebra of Types, Cardinalities, and Variance |
-| :--- | :--- |
+| PART I | CHAPTER 1 The Algebra of Types, Cardinalities, and Variance |
+| :----- | :---------------------------------------------------------- |
 
 # 1.1 Why Think at the Type Level? Turning Bugs into Type Errors
 
@@ -969,8 +971,8 @@ Test your understanding of the concepts introduced in this chapter before checki
 
 **Answer 5:** GHC attempts to discharge top-level constraints immediately; placing `TypeError` unconditionally causes compilation to fail even when the function is never misused.
 
-|  | PART II · ADVANCED CHAPTER 6 Datatype-Generic Programming with GHC.Generics & Deriving Mechanisms |
-| :--- | :--- |
+| PART II | ADVANCED CHAPTER 6 Datatype-Generic Programming with GHC.Generics & Deriving Mechanisms |
+| :------ | :--- |
 
 ```haskell
 PART II · ADVANCED CHAPTER 6
@@ -1364,7 +1366,7 @@ Test your understanding of the concepts introduced in this chapter before checki
 
 **Answer 5:** Use LiquidHaskell when proving whole-program arithmetic invariants (e.g., array bounds or termination) without changing types; use `Refined` when validating external/JSON inputs at system boundaries without an external SMT solver dependency.
 
-|  | APPENDIX A Glossary of Type-Level Programming Terms |
+| APPENDIX A | Glossary of Type-Level Programming Terms |
 | :--- | :--- |
 
 ```haskell
@@ -1467,7 +1469,7 @@ Stuck Type Family          A type family application that cannot reduce because 
                              matches or an argument is an unresolved type variable.
 ```
 
-|  | APPENDIX B Key GHC & Haskell Libraries Needed |
+| APPENDIX B | Key GHC & Haskell Libraries Needed |
 | :--- | :--- |
 
 ```haskell
@@ -1529,7 +1531,7 @@ refined                      Hackage       Pure-Haskell refinement wrapper Refin
                                             runtime refine and Template Haskell refineTH.
 ```
 
-|  | APPENDIX C Key GHC Language Pragmas Required |
+| APPENDIX C | Key GHC Language Pragmas Required |
 | :--- | :--- |
 
 ```haskell
